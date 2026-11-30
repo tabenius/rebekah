@@ -87,6 +87,37 @@ def _iso_now():
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
 
+def operator_views_available(ui_dir):
+    """Advertise only a complete, pinned local bundle. This is package
+    integrity, not a signature or authorization; the packaged UI is trusted."""
+    directory = os.path.join(ui_dir, "operator-views")
+    root = os.path.realpath(ui_dir)
+    try:
+        def read(name, limit):
+            path = os.path.realpath(os.path.join(directory, name))
+            if not path.startswith(root + os.sep) or not os.path.isfile(path):
+                raise ValueError("not a packaged file")
+            with open(path, "rb") as handle:
+                data = handle.read(limit + 1)
+            if len(data) > limit:
+                raise ValueError("operator asset too large")
+            return data
+        pin = json.loads(read("PIN.json", 4096))
+        receipt = json.loads(read("PROVENANCE.json", 8192))
+        if (pin.get("schema") != "rebekah.operator-views-pin.v1"
+                or pin.get("source") != "https://github.com/RAGBAZ/ragbaz-dash"
+                or not re.fullmatch(r"[a-f0-9]{40}", pin.get("commit", ""))
+                or pin.get("version") != "ragbaz-operator-views.v1"
+                or pin.get("asset") != "operator-views.js"
+                or receipt.get("schema") != "rebekah.vendored-asset.v1"
+                or any(receipt.get(k) != pin[k] for k in ("source", "commit", "version", "asset"))):
+            return False
+        payload = read(pin["asset"], 2 * 1024 * 1024)
+        return bool(payload) and receipt.get("sha256") == hashlib.sha256(payload).hexdigest()
+    except (OSError, ValueError, TypeError, AttributeError, KeyError):
+        return False
+
+
 class Config:
     def __init__(self, env=None):
         env = os.environ if env is None else env
@@ -1920,6 +1951,7 @@ def make_handler(cfg, auth):
                 "expose": sorted(cfg.backends),
                 "auth": schemes,
                 "ui": cfg.ui_enabled,
+                "operator_views": cfg.ui_enabled and operator_views_available(cfg.ui_dir),
             }).encode()
             self._write_head(200, [
                 ("Content-Type", "application/json; charset=utf-8"),
