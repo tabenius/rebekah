@@ -70,3 +70,10 @@ the reviewed Dash pin; do not silently repin it. Combined CI must pass before
 removing the legacy rendering path. Prior CI 46432012122 was green;
 OCI interoperability 46432012246 failed independently. No production rollout
 or real-asset browser parity was verified in this connector session.
+
+The operator-views-host CI job now also runs the exact checked-in module
+through the real gateway with valid synthetic agenda and Frog projections.
+It checks selection retention, text escaping, single module load, no external
+requests, and logout/reconnect races for the real asset. Missing vendored
+bytes fail this test; the synthetic mount API fixture remains separately tested.
+The real-asset run still mocks upstream data, not a deployed image or live Frog.
