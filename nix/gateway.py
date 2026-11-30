@@ -232,6 +232,15 @@ class Config:
         # issued there, and Dash never connects in. Both must be set, or neither.
         self.dash_url = env.get("REBEKAH_DASH_URL", "").strip().rstrip("/")
         self.dash_push_key = env.get("REBEKAH_DASH_PUSH_KEY", "").strip()
+        self.dash_transport = env.get("REBEKAH_DASH_TRANSPORT", "push-key").strip()
+        self.dash_credential_store = env.get("REBEKAH_DASH_CREDENTIAL_STORE", "").strip()
+        self.dash_instance_id = env.get("REBEKAH_DASH_INSTANCE_ID", "").strip()
+        self.dash_credential_id = env.get("REBEKAH_DASH_CREDENTIAL_ID", "auto").strip()
+        self.dash_credential_seal = env.get("REBEKAH_DASH_CREDENTIAL_SEAL", "secret-service").strip()
+        self.rbq = env.get("REBEKAH_RBQ", "/usr/local/bin/rbq").strip()
+        if self.dash_transport == "rbq":
+            # Explicit selection only, never an automatic fallback between keys.
+            self.dash_push_key = ""
         self.dash_poll = _int_env(env, "REBEKAH_DASH_POLL_INTERVAL", 30)
         self.dash_heartbeat = _int_env(env, "REBEKAH_DASH_PUSH_INTERVAL", 300)
         # Extra push targets ("mirrors"): a local Dash next to production or,
@@ -250,13 +259,13 @@ class Config:
 
     @property
     def dash_enabled(self):
-        return bool(self.dash_url or self.dash_push_key or self.dash_mirrors)
+        return bool(self.dash_url or self.dash_push_key or self.dash_mirrors or self.dash_credential_store or self.dash_transport != "push-key")
 
     @property
     def dash_targets(self):
         """(url, key) pairs, primary first: one pusher thread each."""
         targets = []
-        if self.dash_url and self.dash_push_key:
+        if self.dash_url and (self.dash_push_key or self.dash_transport == "rbq"):
             targets.append((self.dash_url, self.dash_push_key))
         return targets + self.dash_mirrors
 
@@ -1215,12 +1224,26 @@ def _argument_strings(arguments):
     return [] if arguments is None else [arguments]
 
 
+def _hash64(value):
+    """A 64-character hex chain hash, or None (what Dash accepts)."""
+    if isinstance(value, str) and len(value) == 64 and all(c in "0123456789abcdefABCDEF" for c in value):
+        return value
+    return None
+
+
 def _hold_item(held, source, deadline_ms, evidence=None):
     evidence = evidence if isinstance(evidence, dict) else {}
     policy = evidence.get("policy") if isinstance(evidence.get("policy"), dict) else {}
     flags = held.get("risk_flags")
     if flags is None:
         flags = [v.get("rule_id") for v in (policy.get("violations") or []) if isinstance(v, dict)]
+    # The chain the hold sits on. Both surfaces report it: the bridge directly,
+    # the MCP gate through its evidence (the capture entry's hash). Absent when
+    # an older surface omits it; Dash then reports validity as unknown.
+    entry_hash = _hash64(held.get("entry_hash")) or _hash64(evidence.get("hash"))
+    chain_valid = held.get("chain_valid")
+    if not isinstance(chain_valid, bool):
+        chain_valid = None
     return {
         "request_id": _text(held.get("request_id"), 80),
         "status": _text(held.get("status"), 40),
@@ -1231,7 +1254,11 @@ def _hold_item(held, source, deadline_ms, evidence=None):
         "risk_flags": [_text(flag, 80) for flag in (flags or [])[:10]],
         "deadline": _iso_ms(deadline_ms),
         "entry_id": _text(held.get("entry_id") or evidence.get("entry_id"), 80),
-        # Which Ephor surface holds it: the bridge, or the MCP gate in front of
+        # The session that raised the hold, and its chain entry.
+        "session_id": _text(held.get("session_id") or evidence.get("session_id"), 80),
+        "entry_hash": entry_hash,
+        "chain_valid": chain_valid,
+        # Which Ephor surface holds it: "bridge", or the MCP gate in front of
         # a service's tools ("mcp:weftmark"). Decisions go back to the same one.
         "source": source,
     }
@@ -1392,8 +1419,21 @@ def _decision_outcome(cfg, command, intent, result):
         result.update(ok=False, outcome="unknown", error="audit_outcome_unavailable")
 
 
+def _decision_chain(action):
+    """The Ephor chain event that recorded a decision, when the reply carries one.
+
+    Both surfaces attach the append receipt to the decided action
+    (`decision_evidence`): its entry id and hash. Dash stores them on the
+    command so an auditor can walk from its decision row to the chain.
+    """
+    entry_id, entry_hash = _chain_link(action)
+    if entry_id is None:
+        return None
+    return {"entry_id": entry_id, "entry_hash": entry_hash}
+
+
 def apply_command(cfg, command, now_ms=None):
-    """Apply one decision from Dash; returns {id, ok, outcome?, error?}."""
+    """Apply one decision from Dash; returns {id, ok, outcome?, error?, chain?}."""
     cid = command.get("id") if isinstance(command, dict) else None
     if not isinstance(cid, str) or not COMMAND_ID_RE.match(cid):
         return None  # not addressable: nothing to report back to
@@ -1512,9 +1552,10 @@ def apply_command(cfg, command, now_ms=None):
         path = "/oversight/escalate"
         body = {"request_id": request_id, "target_queue": queue,
                 "rationale": "%s (escalated by %s)" % (rationale, actor)}
-    # The command id travels with the decision so the eventual audit entry can be
-    # linked back to the Dash command that caused it.
-    body["external_ref"] = cid
+    # The Dash command id travels with the decision: as an idempotency key, and
+    # as a structured field Ephor can record in its chain (external_ref),
+    # rather than buried in the rationale text.
+    body = dict(body, external_ref=cid)
 
     try:
         intent = _decision_intent(
@@ -1540,11 +1581,9 @@ def apply_command(cfg, command, now_ms=None):
         action = ((reply or {}).get("result") or {}).get("action")
         if isinstance(action, dict):
             result.update(ok=True, outcome=_text(action.get("status"), 40))
-            if kind == "oversight.decide":
-                entry_id, chain_hash = _chain_link(action)
-                if entry_id:
-                    result["chain_entry_id"] = entry_id
-                    result["chain_hash"] = chain_hash
+            chain = _decision_chain(action)
+            if chain is not None:
+                result["chain"] = chain
         elif reply is None:
             result["error"] = "ephor_unreachable"
         elif ((reply.get("error") or {}).get("code")) == -32010:
@@ -1559,12 +1598,10 @@ def apply_command(cfg, command, now_ms=None):
                                  headers={"Idempotency-Key": "dash-" + cid})
     if status == 200 and isinstance(data, dict):
         action = data.get("action")
-        result.update(ok=True, outcome=_text((action or {}).get("status"), 40))
-        if kind == "oversight.decide":
-            entry_id, chain_hash = _chain_link(action)
-            if entry_id:
-                result["chain_entry_id"] = entry_id
-                result["chain_hash"] = chain_hash
+        result.update(ok=True, outcome=_text(action.get("status") if isinstance(action, dict) else None, 40))
+        chain = _decision_chain(action)
+        if chain is not None:
+            result["chain"] = chain
     elif status in (401, 403):
         result["error"] = "ephor_refused_credential"
     else:
@@ -2124,7 +2161,25 @@ def _dash_endpoint_problems(url, key):
 
 def dash_problems(cfg):
     problems = []
-    if cfg.dash_url or cfg.dash_push_key:
+    if cfg.dash_transport not in ("push-key", "rbq"):
+        problems.append("REBEKAH_DASH_TRANSPORT must be push-key or rbq")
+    if cfg.dash_transport == "rbq":
+        parts = urllib.parse.urlsplit(cfg.dash_url)
+        if (parts.scheme != "https" and not (parts.scheme == "http" and parts.hostname in LOOPBACK)) or not parts.hostname or parts.username or parts.password or parts.query or parts.fragment or parts.path not in ("", "/"):
+            problems.append("RBQ Dash URL must be a plain HTTPS origin (HTTP only on loopback)")
+        if not os.path.isabs(cfg.dash_credential_store):
+            problems.append("RBQ connector needs an explicit absolute credential-store directory")
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", cfg.dash_instance_id):
+            problems.append("RBQ connector needs the exact existing REBEKAH_DASH_INSTANCE_ID")
+        if cfg.dash_credential_seal not in ("secret-service", "none"):
+            problems.append("RBQ credential sealing must be secret-service or explicitly none")
+        if cfg.dash_credential_id != "auto" and not re.fullmatch(r"[0-9a-f-]{36}", cfg.dash_credential_id):
+            problems.append("RBQ connector credential id must be auto or a key UUID")
+        if not os.path.isabs(cfg.rbq):
+            problems.append("REBEKAH_RBQ must be an absolute executable path")
+    elif cfg.dash_credential_store:
+        problems.append("select REBEKAH_DASH_TRANSPORT=rbq to use a credential store")
+    if cfg.dash_transport == "push-key" and (cfg.dash_url or cfg.dash_push_key):
         if not (cfg.dash_url and cfg.dash_push_key):
             problems.append("set both REBEKAH_DASH_URL and REBEKAH_DASH_PUSH_KEY, or neither")
             return problems
@@ -2163,6 +2218,7 @@ class DashPusher:
         self.log = log or (lambda msg: sys.stderr.write("rebekah-gateway: dash: " + msg + "\n"))
         url_str, self._dash_key = target if target is not None else (cfg.dash_url, cfg.dash_push_key)
         self._dash_url = url_str
+        self._rbq = cfg.dash_transport == "rbq" and (target is None or target == (cfg.dash_url, ""))
         self.commands = commands
         url = urllib.parse.urlsplit(url_str or "")
         self._https = url.scheme == "https"
@@ -2260,6 +2316,8 @@ class DashPusher:
 
     def _call(self, method, path, body=None):
         """(status, parsed JSON or None, Retry-After seconds or None). Raises OSError."""
+        if self._rbq:
+            return self._call_rbq(method, path, body)
         headers = {
             "Authorization": "Bearer " + self._dash_key,
             "Accept": "application/json",
@@ -2294,6 +2352,40 @@ class DashPusher:
         except ValueError:
             retry = None
         return resp.status, data if isinstance(data, dict) else None, retry
+
+    def _call_rbq(self, method, path, body):
+        import subprocess
+        actions = {("GET", "/api/connector/pending"): "pending",
+                   ("POST", "/api/connector/push"): "push",
+                   ("POST", "/api/connector/results"): "results"}
+        action = actions.get((method, path))
+        if action is None:
+            raise OSError("unsupported RBQ connector operation")
+        payload = json.dumps(body, separators=(",", ":")).encode() if body is not None else None
+        if payload is not None and len(payload) > DASH_MAX_PUSH:
+            raise OSError("RBQ connector envelope exceeds limit")
+        # No gateway/admin/governance credentials reach the child process.
+        child_env = {key: os.environ[key] for key in (
+            "PATH", "HOME", "TMPDIR", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS",
+            "SSL_CERT_FILE", "NIX_SSL_CERT_FILE") if key in os.environ}
+        try:
+            result = subprocess.run([self.cfg.rbq, "dash", "--credential-store", self.cfg.dash_credential_store,
+                "--seal", self.cfg.dash_credential_seal, "connector", "--credential", self.cfg.dash_credential_id,
+                "--dash", self._dash_url, "--instance", self.cfg.dash_instance_id, action], input=payload, capture_output=True,
+                timeout=DASH_TIMEOUT + 30, env=child_env, check=False)
+            if result.returncode or len(result.stdout) > DASH_MAX_RESPONSE * 2:
+                raise OSError("RBQ connector credential is unavailable or response exceeds limit")
+            response = json.loads(result.stdout)
+            status = response.get("status")
+            data = response.get("body")
+            retry = response.get("retry_after")
+            if not isinstance(status, int) or isinstance(status, bool) or not 100 <= status <= 599:
+                raise ValueError("invalid status")
+            if retry is not None and (not isinstance(retry, int) or isinstance(retry, bool) or retry < 0):
+                raise ValueError("invalid retry")
+            return status, data if isinstance(data, dict) else None, retry
+        except (ValueError, AttributeError, subprocess.SubprocessError) as exc:
+            raise OSError("invalid or unavailable RBQ connector response") from exc
 
     def _failed(self, why):
         self.failures += 1
