@@ -11,8 +11,13 @@ Authenticated `GET /api/v1/frog-kanban` returns `rebekah.frog-kanban.v1`:
 original `source_observed_at`, independent gateway `observed_at`, revision,
 four lanes, and sanitized task `items`. Missing, malformed, oversized,
 duplicate-ID and future sources fail closed as unavailable. The built-in
-**Frog tasks** tab uses existing gateway login, priority chips, search and
-clickable blocker/reverse-dependency links. Logout discards private cards.
+**Frog tasks** tab renders Dash's `FrogBoard`, vendored as one self-contained
+module in `nix/ui/frog-board/` (`PROVENANCE.json`: Dash commit, build command,
+sha256). It runs in a shadow root, validates the payload with Dash's own checks,
+reads through the gateway login (no task writes) and refreshes with the console's
+8 s timer. Logout unmounts it and discards private cards. To update it, rebuild in
+Dash (`npm run build:frog-board`) and replace both files; `tests/frog-board-ui.py`
+checks the digest and renders the tab end to end (needs `PLAYWRIGHT_MODULE`).
 The `/frog` prefix permits only the bounded read API; writes are refused.
 
 The optional Dash pusher sends the same view through existing TLS connectors;
