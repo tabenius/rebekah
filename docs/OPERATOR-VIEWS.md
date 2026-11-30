@@ -6,10 +6,11 @@ rbq interoperability. Rebekah's pinned consumer uses one static module for
 FrogBoard and Daily Agenda once the exact asset is built and vendored. The
 existing gateway still owns reads, credentials, permissions and transport.
 
-This PR deliberately does not pretend to contain the generated bundle.
-The GitHub connector cannot build/download that module in this session;
-the successful Dash run had no uploaded artifacts. Existing images work
-with the old renderers until a package is installed. No new runtime service.
+The generated module and matching PROVENANCE.json are now vendored at the
+original reviewed Dash pin. The previous PR CI passed the synthetic host
+fixture and image smoke. Real combined-renderer gateway parity and deployed
+image verification remain separate gates. Existing images without the asset
+retain their old renderers. No new runtime service.
 The gateway advertises operator_views only for complete matching pinned
 asset/receipt bytes (bounded checks). This is local package integrity,
 not a cryptographic signature or permission. Assets must remain in the
@@ -60,3 +61,12 @@ assertion that the real Dash renderer is installed or that its visual parity
 has been tested. The package check also verifies receipt byte count, refuses
 in-tree symlinks, special files and deeply nested invalid JSON. Run the same
 job locally with PLAYWRIGHT_MODULE set to the pinned Playwright module.
+
+## Reconciliation — 30 November 2026
+
+Reconciled with Rebekah main 0f92891012f090477e96a8871029060bdb3504e0, retaining published-binaries and
+Change Set / Frog task correlation code and CI tests. The asset remains at
+the reviewed Dash pin; do not silently repin it. Combined CI must pass before
+removing the legacy rendering path. Prior CI 46432012122 was green;
+OCI interoperability 46432012246 failed independently. No production rollout
+or real-asset browser parity was verified in this connector session.
