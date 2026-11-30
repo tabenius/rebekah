@@ -105,6 +105,24 @@ class Config:
         # Private, operator-selected read-only artifact directory; never scan the host.
         self.daily_agenda_dir = env.get("REBEKAH_DAILY_AGENDA_DIR", "").strip()
 
+        # Optional forge enumeration: space-separated provider/repo|token entries
+        # (e.g. "github/tabenius/frog|ghp_xxx gitlab/group/project|glpat-yyy").
+        # Token is a literal or file:/path/to/token. Empty = no forge view.
+        self.forge_repos = []
+        for entry in env.get("REBEKAH_FORGE_REPOS", "").split():
+            name, sep, token = entry.partition("|")
+            name = name.strip()
+            token = token.strip()
+            if not sep or not name or not token:
+                continue
+            if token.startswith("file:"):
+                try:
+                    with open(token[5:]) as handle:
+                        token = handle.read().strip()
+                except OSError:
+                    continue
+            self.forge_repos.append((name, token))
+
         # Internal (token) scheme.
         self.token = env.get("REBEKAH_GATEWAY_TOKEN", "")
 
@@ -131,6 +149,10 @@ class Config:
         sy_port = int(env.get("SYLVAE_PORT", "8971"))
         wm_host = env.get("WEFTMARK_HOST", "127.0.0.1").strip() or "127.0.0.1"
         wm_port = int(env.get("WEFTMARK_PORT", "8765"))
+        frog_host = env.get("FROG_HOST", "127.0.0.1").strip()
+        if frog_host == "localhost":
+            frog_host = "127.0.0.1"
+        frog_port = _int_env(env, "FROG_PORT", 8788)
         ol_host, ol_port = _split_hostport(
             env.get("OLLAMA_HOST", "127.0.0.1:11434").strip(), 11434
         )
@@ -150,6 +172,7 @@ class Config:
                          ("opencode", oc_pw) if oc_pw else None),
             "sylvae": (sy_host, sy_port, None),
             "ollama": (ol_host, ol_port, None),
+            "frog": (frog_host, frog_port, None),
         }
         if self.ephor_state == "enabled":
             catalogue["ephor"] = (ep_host, ep_port, None)
@@ -207,12 +230,42 @@ class Config:
         # issued there, and Dash never connects in. Both must be set, or neither.
         self.dash_url = env.get("REBEKAH_DASH_URL", "").strip().rstrip("/")
         self.dash_push_key = env.get("REBEKAH_DASH_PUSH_KEY", "").strip()
+        self.dash_transport = env.get("REBEKAH_DASH_TRANSPORT", "push-key").strip()
+        self.dash_credential_store = env.get("REBEKAH_DASH_CREDENTIAL_STORE", "").strip()
+        self.dash_instance_id = env.get("REBEKAH_DASH_INSTANCE_ID", "").strip()
+        self.dash_credential_id = env.get("REBEKAH_DASH_CREDENTIAL_ID", "auto").strip()
+        self.dash_credential_seal = env.get("REBEKAH_DASH_CREDENTIAL_SEAL", "secret-service").strip()
+        self.rbq = env.get("REBEKAH_RBQ", "/usr/local/bin/rbq").strip()
+        if self.dash_transport == "rbq":
+            # Explicit selection only, never an automatic fallback between keys.
+            self.dash_push_key = ""
         self.dash_poll = _int_env(env, "REBEKAH_DASH_POLL_INTERVAL", 30)
         self.dash_heartbeat = _int_env(env, "REBEKAH_DASH_PUSH_INTERVAL", 300)
+        # Extra push targets ("mirrors"): a local Dash next to production or,
+        # later, many. Comma-separated url|key pairs; neither the key alphabet
+        # (rbkp_...) nor a plain origin contains "," or "|", so both are safe
+        # separators. Mirrors receive every view and answer refresh polls, but
+        # never take commands: a click on a test Dash must not move the real
+        # instance (see DashPusher commands=False).
+        self.dash_mirrors = []
+        for entry in env.get("REBEKAH_DASH_MIRRORS", "").split(","):
+            entry = entry.strip()
+            if not entry:
+                continue
+            url, sep, key = entry.partition("|")
+            self.dash_mirrors.append((url.strip().rstrip("/"), key.strip()) if sep else (entry, ""))
 
     @property
     def dash_enabled(self):
-        return bool(self.dash_url or self.dash_push_key)
+        return bool(self.dash_url or self.dash_push_key or self.dash_mirrors or self.dash_credential_store or self.dash_transport != "push-key")
+
+    @property
+    def dash_targets(self):
+        """(url, key) pairs, primary first: one pusher thread each."""
+        targets = []
+        if self.dash_url and (self.dash_push_key or self.dash_transport == "rbq"):
+            targets.append((self.dash_url, self.dash_push_key))
+        return targets + self.dash_mirrors
 
     @property
     def tls_enabled(self):
@@ -253,10 +306,14 @@ class Config:
             problems.extend(dash_problems(self))
         if self.daily_agenda_dir and not os.path.isabs(self.daily_agenda_dir):
             problems.append("REBEKAH_DAILY_AGENDA_DIR must be an absolute directory path")
+        if "frog" in self.backends:
+            host, port, _ = self.backends["frog"]
+            if host not in LOOPBACK or not 1 <= port <= 65535:
+                problems.append("Frog must be a loopback source with an explicit valid FROG_PORT")
         if not self.backends:
             problems.append(
                 "no exposed backends: set REBEKAH_GATEWAY_EXPOSE to a subset of "
-                "weftmark opencode sylvae ollama ephor"
+                "weftmark opencode sylvae ollama ephor frog"
             )
         return problems
 
@@ -563,6 +620,76 @@ def fetch_kanban(cfg):
     return backend_get_json(cfg, "weftmark", "/v0/kanban")
 
 
+def v1_frog_kanban(cfg):
+    """Private, bounded Frog tasks; keep source freshness distinct from gateway read."""
+    out = {"schema": "rebekah.frog-kanban.v1", "source": "rebekah-gateway",
+           "observed_at": _iso_now(), "source_observed_at": None,
+           "status": "disabled" if "frog" not in cfg.backends else "unavailable",
+           "stale": True, "read_only": True, "revision": None, "lanes": [], "items": []}
+    if "frog" not in cfg.backends:
+        return out
+    status, data = internal_json(cfg, "frog", "GET", "/api/v1/kanban")
+    if status != 200 or not isinstance(data, dict):
+        return out
+    try:
+        if data.get("schema") != "frog.kanban-projection.v0" or data.get("source") != "frog" or data.get("read_only") is not True:
+            raise ValueError("not a Frog projection")
+        observed = _agenda_time(data.get("observed_at"))
+        age = (datetime.now(timezone.utc) - observed).total_seconds()
+        if age < -300:
+            raise ValueError("future source capture")
+        lanes = data.get("lanes")
+        expected = {"idea", "blocked", "in_progress", "done"}
+        if not isinstance(lanes, list) or len(lanes) != 4 or {lane["id"] for lane in lanes} != expected:
+            raise ValueError("invalid lanes")
+        cards = data.get("cards")
+        if not isinstance(cards, list) or len(cards) > 1000:
+            raise ValueError("invalid card count")
+        items, ids = [], set()
+        for card in cards:
+            if not isinstance(card, dict) or card.get("lane") not in expected or not isinstance(card.get("ready"), bool):
+                raise ValueError("invalid card")
+            item = {}
+            for key in ("id", "title", "priority", "status", "repository", "assignee"):
+                value = card.get(key)
+                if value is None and key in ("repository", "assignee"):
+                    item[key] = None
+                elif not isinstance(value, str) or len(value) > (500 if key == "title" else 200):
+                    raise ValueError("invalid text")
+                else:
+                    item[key] = value
+            if not item["id"] or item["id"] in ids:
+                raise ValueError("duplicate/empty task")
+            ids.add(item["id"])
+            item.update(lane=card["lane"], ready=card["ready"])
+            for key in ("unmet_dependencies", "dependencies", "blocks", "tags"):
+                values = card.get(key, [])
+                if not isinstance(values, list) or len(values) > 100 or any(not isinstance(value, str) or len(value) > 200 for value in values):
+                    raise ValueError("invalid links")
+                item[key] = values
+            files = card.get("files", [])
+            if files is None:
+                files = []
+            if not isinstance(files, list) or len(files) > 100 or any(not isinstance(value, str) or len(value) > 500 for value in files):
+                raise ValueError("invalid files")
+            item["files"] = files
+            for key in ("updated_at", "created_at", "status_observed_at"):
+                value = card.get(key)
+                if value is not None:
+                    _agenda_time(value)
+                item[key] = value
+            items.append(item)
+        revision = data.get("revision")
+        if isinstance(revision, bool) or not isinstance(revision, int) or revision < 0:
+            raise ValueError("invalid revision")
+        out.update(status="ready", stale=age > 30 or age < -5,
+                   source_observed_at=data["observed_at"], revision=revision,
+                   lanes=[{"id": lane["id"], "title": _agenda_text(lane["title"], 100)} for lane in lanes], items=items)
+    except (ValueError, TypeError, KeyError):
+        pass
+    return out
+
+
 def auth_schemes(cfg, auth):
     schemes = []
     if cfg.token_enabled:
@@ -604,6 +731,10 @@ def runtime_snapshot(path):
 AGENDA_MAX_FILE = 1024 * 1024
 AGENDA_MAX_VIEW = 384 * 1024
 AGENDA_MAX_AGE = 24 * 3600
+# Generation contracts this build understands. An edition carrying any other
+# value is readable but not projectable here, which is a different fault from a
+# damaged edition and must not be reported as one.
+AGENDA_CONTRACTS = {"ragbaz.daily-agenda.generator.v1"}
 
 
 def _agenda_file(directory, name, maximum=AGENDA_MAX_FILE):
@@ -635,6 +766,78 @@ def _agenda_time(value):
     return stamp
 
 
+def _agenda_count(value):
+    """A non-negative integer, never a bool masquerading as a count."""
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 100000:
+        raise ValueError("invalid agenda count")
+    return value
+
+
+def _agenda_generator(value):
+    """The revision that produced an edition: a commit, and whether it was dirty.
+
+    An edition predating this field yields None rather than an error; the
+    revision is provenance, not something the projection depends on.
+    """
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        raise ValueError("invalid agenda generator record")
+    if set(value) - {"revision", "dirty"}:
+        # An unknown key means the edition carries provenance this reader does
+        # not understand. Reporting ready would repeat the silent-drift failure
+        # the contract check exists to catch.
+        raise ValueError("unknown agenda generator fields")
+    revision = value.get("revision")
+    if revision is not None and not re.fullmatch(r"[0-9a-f]{40}", str(revision)):
+        raise ValueError("invalid agenda generator revision")
+    dirty = value.get("dirty")
+    if dirty is not None and not isinstance(dirty, bool):
+        raise ValueError("invalid agenda generator dirty flag")
+    return {"revision": revision, "dirty": dirty}
+
+
+def _agenda_governed(value):
+    """Project bounded WeftMark change sets; an absent ledger is not an error.
+
+    Governed work is recorded state, so a malformed record must fail the whole
+    edition rather than silently present a repository as having no change sets.
+    """
+    if value is None:
+        return None
+    if not isinstance(value, dict) or not isinstance(value.get("available"), bool):
+        raise ValueError("invalid agenda governed state")
+    available = value["available"]
+    reason = "" if available else _agenda_text(value.get("reason"), 200)
+    if not available and not reason:
+        raise ValueError("unavailable governed state needs a reason")
+    if not available:
+        return {"available": False, "reason": reason, "change_sets": []}
+    sets = value.get("change_sets")
+    if not isinstance(sets, list) or len(sets) > 20:
+        raise ValueError("invalid agenda change sets")
+    projected = []
+    for change in sets:
+        if not isinstance(change, dict):
+            raise ValueError("invalid agenda change set")
+        identifier = _agenda_text(change.get("id"), 120)
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,119}", identifier):
+            raise ValueError("invalid change set id")
+        observed_at = change.get("observed_at")
+        projected.append({
+            "id": identifier, "goal": _agenda_text(change.get("goal"), 400),
+            "state": _agenda_text(change.get("state"), 40), "readiness": _agenda_text(change.get("readiness"), 40),
+            "branch": _agenda_text(change.get("branch"), 200), "head": _agenda_text(change.get("head"), 64),
+            "observed_at": observed_at if observed_at is None else _agenda_time(observed_at).isoformat(),
+            "evidence_current": _agenda_count(change.get("evidence_current")),
+            "evidence_failed": _agenda_count(change.get("evidence_failed")),
+            "evidence_obsolete": _agenda_count(change.get("evidence_obsolete")),
+            "dirty_paths": _agenda_count(change.get("dirty_paths")),
+            "scope_collisions": _agenda_count(change.get("scope_collisions")),
+        })
+    return {"available": True, "reason": "", "change_sets": projected}
+
+
 def v1_daily_agenda(cfg):
     """Project the generated edition, never its HTML or workstation file links.
 
@@ -645,7 +848,10 @@ def v1_daily_agenda(cfg):
             "observed_at": _iso_now(), "status": "not-configured", "stale": True,
             "source_observed_at": None, "generated_at": None, "generation_id": None,
             "window_start": None, "window_end": None, "ranking": None,
-            "collection_error_count": 0, "items": []}
+            "collection_error_count": 0, "generation": None,
+            "generator_contract": None, "supported_contracts": sorted(AGENDA_CONTRACTS),
+            "generator": None,
+            "items": []}
     directory = cfg.daily_agenda_dir
     if not directory:
         return base
@@ -663,6 +869,14 @@ def v1_daily_agenda(cfg):
         snapshot, editorial = documents["snapshot.json"], documents["editorial.json"]
         if snapshot.get("schema") != "ragbaz.daily-agenda.v1" or editorial.get("schema") != "ragbaz.daily-agenda-editorial.v1":
             raise ValueError("unknown agenda source schema")
+        # A readable edition this build cannot interpret. Report it as its own
+        # state: the artifact is intact, the reader is behind. An edition from
+        # before contracts existed predates the field and is still served.
+        contract = snapshot.get("generator_contract", manifest.get("generator_contract"))
+        if contract is not None and contract not in AGENDA_CONTRACTS:
+            return {**base, "status": "contract-mismatch", "stale": True,
+                    "generator_contract": _agenda_text(contract, 120),
+                    "supported_contracts": sorted(AGENDA_CONTRACTS)}
         observed = _agenda_time(snapshot["observed_at"])
         if manifest["observed_at"] != snapshot["observed_at"]:
             raise ValueError("mixed agenda generation")
@@ -723,12 +937,24 @@ def v1_daily_agenda(cfg):
                 "recent_work": _agenda_text(project["commits"][0]["subject"] if count else "No commits in the window", 400),
                 "next_move": _agenda_text(next_move or "Inspect the project plan and record a bounded next task", 400),
                 "note": _agenda_text(config.get("fallback") if not own else "", 3000),
+                "governed": _agenda_governed(project.get("governed")),
                 "tasks_truncated": len(own) > 40, "tasks": projected_tasks, "concepts": concepts})
+        generation = snapshot.get("generation")
+        if generation is not None:
+            if (not isinstance(generation, dict) or generation.get("provider") not in ("none", "ollama-local", "opencode-hosted")
+                    or generation.get("network") not in ("online", "offline")
+                    or generation.get("status") not in ("ready", "fallback")):
+                raise ValueError("invalid agenda generation provenance")
+            generation = {key: _agenda_text(generation.get(key), limit) for key, limit in (
+                ("provider", 40), ("model", 200), ("model_digest", 100), ("network", 20),
+                ("status", 40), ("summary", 4000), ("reason", 400))}
         result = {**base, "status": "ready", "stale": (now - observed).total_seconds() > AGENDA_MAX_AGE,
                   "source_observed_at": snapshot["observed_at"], "generated_at": generated_at,
                   "generation_id": _agenda_text(manifest["id"], 120), "window_start": snapshot["window_start"],
                   "window_end": snapshot["window_end"], "ranking": _agenda_text(snapshot["ranking"], 400),
-                  "collection_error_count": len(snapshot.get("errors", [])), "items": items}
+                   "generator_contract": contract,
+                   "generator": _agenda_generator(snapshot.get("generator")),
+                   "collection_error_count": len(snapshot.get("errors", [])), "generation": generation, "items": items}
         if len(json.dumps(result).encode()) > AGENDA_MAX_VIEW:
             raise ValueError("oversized agenda projection")
         return result
@@ -738,7 +964,8 @@ def v1_daily_agenda(cfg):
 
 
 def v1_system(cfg, auth):
-    backends = {nm: {"route": "/" + nm + "/"} for nm in sorted(cfg.backends)}
+    routes = {nm: "/frog/api/v1/kanban" if nm == "frog" else "/" + nm + "/" for nm in sorted(cfg.backends)}
+    backends = {nm: {"route": route} for nm, route in routes.items()}
     return {
         "schema": "rebekah.system.v1",
         "observed_at": _iso_now(),
@@ -749,7 +976,7 @@ def v1_system(cfg, auth):
         "backends": backends,
         "runtime": runtime_snapshot(cfg.runtime_snapshot),
         "urls": {"console": "/" if cfg.ui_enabled else None,
-                 "backends": {nm: "/" + nm + "/" for nm in sorted(cfg.backends)}},
+                  "backends": routes},
         "workflows": {
             "native_review": "weftmark" in cfg.backends,
             "hitl": {"surface": "dash", "configured": cfg.dash_enabled,
@@ -820,6 +1047,95 @@ def v1_changesets(kanban):
         "source": "rebekah-gateway",
         "count": len(items),
         "stale": stale,
+        "items": items,
+    }
+
+
+def v1_change_requests(cfg):
+    """Enumerate open change requests from configured forges.
+
+    Provider-neutral enumeration via WeftMark's ForgePort. Fails soft: an
+    unavailable provider marks the view stale but never blocks the other views.
+    """
+    if not cfg.forge_repos:
+        return {
+            "schema": "rebekah.change-request-list.v1",
+            "observed_at": _iso_now(),
+            "source": "rebekah-gateway",
+            "count": 0,
+            "stale": False,
+            "enabled": False,
+            "items": [],
+        }
+
+    try:
+        from weftmark.adapters.azure_devops import AzureDevopsForgeAdapter
+        from weftmark.adapters.bitbucket import BitbucketForgeAdapter
+        from weftmark.adapters.forgejo import ForgejoForgeAdapter
+        from weftmark.adapters.gitea import GiteaForgeAdapter
+        from weftmark.adapters.github import GithubForgeAdapter
+        from weftmark.adapters.gitlab import GitlabForgeAdapter
+        from weftmark.application.ports.forge import ForgeChangeState
+    except ImportError:
+        stale = True
+        items = []
+        return {
+            "schema": "rebekah.change-request-list.v1",
+            "observed_at": _iso_now(),
+            "source": "rebekah-gateway",
+            "count": 0,
+            "stale": stale,
+            "enabled": True,
+            "items": items,
+        }
+
+    ADAPTERS = {
+        "github": GithubForgeAdapter,
+        "gitlab": GitlabForgeAdapter,
+        "bitbucket": BitbucketForgeAdapter,
+        "gitea": GiteaForgeAdapter,
+        "forgejo": ForgejoForgeAdapter,
+        "azure-devops": AzureDevopsForgeAdapter,
+    }
+
+    items = []
+    stale = False
+    for name, token in cfg.forge_repos:
+        provider, _, repo = name.partition("/")
+        adapter_cls = ADAPTERS.get(provider)
+        if adapter_cls is None or not repo:
+            stale = True
+            continue
+        try:
+            adapter = adapter_cls(repo, token=token)
+            result = adapter.change_requests(ForgeChangeState.OPEN)
+        except Exception:
+            stale = True
+            continue
+        if result.availability.value == "unavailable":
+            stale = True
+            continue
+        for cr in (result.value or ()):
+            items.append({
+                "id": cr.external_id,
+                "title": cr.title,
+                "state": cr.state.value,
+                "source_branch": cr.source_branch,
+                "target_branch": cr.target_branch,
+                "web_url": cr.web_url,
+                "author": cr.author.login,
+                "draft": cr.draft,
+                "updated_at": cr.updated_at.isoformat(),
+                "repository": name,
+                "provider": provider,
+            })
+    return {
+        "schema": "rebekah.change-request-list.v1",
+        "observed_at": _iso_now(),
+        "source": "rebekah-gateway",
+        "count": len(items),
+        "stale": stale,
+        "enabled": True,
         "items": items,
     }
 
@@ -973,6 +1289,8 @@ def v1_oversight(cfg):
 
 COMMAND_ID_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._:-]{1,80}$")
+CHAIN_ENTRY_RE = re.compile(r"^[A-Za-z0-9._:-]{1,80}$")
+CHAIN_HASH_RE = re.compile(r"^[0-9a-f]{64}$")
 CHANGE_SET_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$")
 QUEUE_RE = re.compile(r"^[A-Za-z0-9._-]{1,80}$")
 ACTOR_RE = re.compile(r"^[^\s@]{1,64}@[^\s@]{1,190}$")
@@ -981,6 +1299,25 @@ COMMAND_KINDS = ("oversight.decide", "oversight.defer", "oversight.escalate", "r
 
 def _reason(value, limit=2000):
     return value.strip()[:limit] if isinstance(value, str) and value.strip() else None
+
+
+def _chain_link(action):
+    """The chain entry a decision recorded, if both halves are well formed.
+
+    A decided action carries `decision_evidence.{entry_id,hash}`. Dash holds the
+    entry so the command id, the decision and the audit entry reconcile later;
+    a missing or malformed pair is dropped rather than reported half-formed.
+    """
+    evidence = action.get("decision_evidence") if isinstance(action, dict) else None
+    if not isinstance(evidence, dict):
+        return None, None
+    entry_id = evidence.get("entry_id")
+    chain_hash = evidence.get("hash")
+    if not isinstance(entry_id, str) or not CHAIN_ENTRY_RE.match(entry_id):
+        return None, None
+    if not isinstance(chain_hash, str) or not CHAIN_HASH_RE.match(chain_hash):
+        return None, None
+    return entry_id, chain_hash
 
 
 def _nostoi_event(cfg, *, kind, actor, subject, body):
@@ -1053,19 +1390,10 @@ def _decision_chain(action):
     (`decision_evidence`): its entry id and hash. Dash stores them on the
     command so an auditor can walk from its decision row to the chain.
     """
-    evidence = action.get("decision_evidence") if isinstance(action, dict) else None
-    if not isinstance(evidence, dict):
+    entry_id, entry_hash = _chain_link(action)
+    if entry_id is None:
         return None
-    entry_id = evidence.get("entry_id")
-    entry_hash = _hash64(evidence.get("hash"))
-    if not isinstance(entry_id, str) and entry_hash is None:
-        return None
-    chain = {}
-    if isinstance(entry_id, str):
-        chain["entry_id"] = entry_id[:80]
-    if entry_hash is not None:
-        chain["entry_hash"] = entry_hash
-    return chain
+    return {"entry_id": entry_id, "entry_hash": entry_hash}
 
 
 def apply_command(cfg, command, now_ms=None):
@@ -1382,6 +1710,14 @@ def make_handler(cfg, auth):
                 return
             self._json(200, v1_daily_agenda(cfg))
 
+        def _serve_v1_frog_kanban(self):
+            if self._authed() is None:
+                return
+            if self.command not in ("GET", "HEAD"):
+                self._fail(405, "read only")
+                return
+            self._json(200, v1_frog_kanban(cfg))
+
         def _serve_v1_attention(self):
             if self._authed() is None:
                 return
@@ -1397,6 +1733,11 @@ def make_handler(cfg, auth):
             if self._authed() is None:
                 return
             self._json(200, v1_changesets(fetch_kanban(cfg)))
+
+        def _serve_v1_change_requests(self):
+            if self._authed() is None:
+                return
+            self._json(200, v1_change_requests(cfg))
 
         def _serve_v1_changeset(self, cs_id):
             if self._authed() is None:
@@ -1626,11 +1967,17 @@ def make_handler(cfg, auth):
             if raw_path in ("/api/v1/daily-agenda", "/api/v1/daily-agenda/"):
                 self._serve_v1_daily_agenda()
                 return
+            if raw_path in ("/api/v1/frog-kanban", "/api/v1/frog-kanban/"):
+                self._serve_v1_frog_kanban()
+                return
             if raw_path in ("/api/v1/attention", "/api/v1/attention/"):
                 self._serve_v1_attention()
                 return
             if raw_path in ("/api/v1/change-sets", "/api/v1/change-sets/"):
                 self._serve_v1_changesets()
+                return
+            if raw_path in ("/api/v1/change-requests", "/api/v1/change-requests/"):
+                self._serve_v1_change_requests()
                 return
             if raw_path.startswith("/api/v1/change-sets/"):
                 cs_id = urllib.parse.unquote(raw_path[len("/api/v1/change-sets/"):]).strip("/")
@@ -1655,6 +2002,16 @@ def make_handler(cfg, auth):
                     401, "unauthorized",
                     extra_headers=[("WWW-Authenticate", 'Bearer realm="rebekah"')],
                 )
+                return
+
+            if first == "frog":
+                # Only the bounded read API is exposed, never a generic Frog proxy.
+                if self.command not in ("GET", "HEAD"):
+                    self._fail(405, "read only")
+                elif raw_path != "/frog/api/v1/kanban":
+                    self._fail(404, "not found")
+                else:
+                    self._json(200, v1_frog_kanban(cfg))
                 return
 
             length = int(self.headers.get("Content-Length") or 0)
@@ -1722,8 +2079,10 @@ def make_handler(cfg, auth):
 # the same three /api/v1 payloads the gateway serves, whenever they change and
 # at least every REBEKAH_DASH_PUSH_INTERVAL seconds, and polls Dash every
 # REBEKAH_DASH_POLL_INTERVAL seconds for a "refresh requested" flag (someone
-# clicked Refresh in Dash), pushing at once when it is set. Holds have
-# deadlines: with Ephor enabled it looks for new ones every DASH_WATCH seconds
+# clicked Refresh in Dash), pushing at once when it is set. REBEKAH_DASH_MIRRORS
+# adds further url|key targets (a local Dash next to production, or many):
+# one thread each, same views, but mirrors never take commands, so a click on
+# a test Dash cannot move the real instance. Holds have deadlines: with Ephor enabled it looks for new ones every DASH_WATCH seconds
 # and pushes them at once, and it polls as often as Dash's poll_interval asks
 # (down to DASH_MIN_POLL) while a hold waits or a decision is on its way. Nothing listens:
 # no inbound port is opened. The push key is sent only in the Authorization
@@ -1745,21 +2104,61 @@ DASH_WATCH = 5
 DASH_MIN_POLL = 5
 
 
+def _dash_endpoint_problems(url, key):
+    """Per-target URL/key rules, shared by the primary pair and mirrors."""
+    problems = []
+    if not (url and key):
+        problems.append("need both a URL and a push key (url|key)")
+        return problems
+    parts = urllib.parse.urlsplit(url)
+    host = (parts.hostname or "").lower()
+    if parts.scheme == "http" and host in LOOPBACK:
+        pass  # a local Dash (wrangler dev) or a test double
+    elif parts.scheme != "https":
+        problems.append("URL must be https:// (plain http only to loopback)")
+    if not host or parts.username or parts.password or parts.query or parts.fragment:
+        problems.append("URL must be a plain origin, e.g. https://dash.ragbaz.cc")
+    if not DASH_PUSH_KEY_RE.match(key):
+        problems.append("push key is not a Dash push key (rbkp_...)")
+    return problems
+
+
 def dash_problems(cfg):
     problems = []
-    if not (cfg.dash_url and cfg.dash_push_key):
-        problems.append("set both REBEKAH_DASH_URL and REBEKAH_DASH_PUSH_KEY, or neither")
-        return problems
-    url = urllib.parse.urlsplit(cfg.dash_url)
-    host = (url.hostname or "").lower()
-    if url.scheme == "http" and host in LOOPBACK:
-        pass  # a local Dash (wrangler dev) or a test double
-    elif url.scheme != "https":
-        problems.append("REBEKAH_DASH_URL must be https:// (plain http only to loopback)")
-    if not host or url.username or url.password or url.query or url.fragment:
-        problems.append("REBEKAH_DASH_URL must be a plain origin, e.g. https://dash.ragbaz.cc")
-    if not DASH_PUSH_KEY_RE.match(cfg.dash_push_key):
-        problems.append("REBEKAH_DASH_PUSH_KEY is not a Dash push key (rbkp_...)")
+    if cfg.dash_transport not in ("push-key", "rbq"):
+        problems.append("REBEKAH_DASH_TRANSPORT must be push-key or rbq")
+    if cfg.dash_transport == "rbq":
+        parts = urllib.parse.urlsplit(cfg.dash_url)
+        if (parts.scheme != "https" and not (parts.scheme == "http" and parts.hostname in LOOPBACK)) or not parts.hostname or parts.username or parts.password or parts.query or parts.fragment or parts.path not in ("", "/"):
+            problems.append("RBQ Dash URL must be a plain HTTPS origin (HTTP only on loopback)")
+        if not os.path.isabs(cfg.dash_credential_store):
+            problems.append("RBQ connector needs an explicit absolute credential-store directory")
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", cfg.dash_instance_id):
+            problems.append("RBQ connector needs the exact existing REBEKAH_DASH_INSTANCE_ID")
+        if cfg.dash_credential_seal not in ("secret-service", "none"):
+            problems.append("RBQ credential sealing must be secret-service or explicitly none")
+        if cfg.dash_credential_id != "auto" and not re.fullmatch(r"[0-9a-f-]{36}", cfg.dash_credential_id):
+            problems.append("RBQ connector credential id must be auto or a key UUID")
+        if not os.path.isabs(cfg.rbq):
+            problems.append("REBEKAH_RBQ must be an absolute executable path")
+    elif cfg.dash_credential_store:
+        problems.append("select REBEKAH_DASH_TRANSPORT=rbq to use a credential store")
+    if cfg.dash_transport == "push-key" and (cfg.dash_url or cfg.dash_push_key):
+        if not (cfg.dash_url and cfg.dash_push_key):
+            problems.append("set both REBEKAH_DASH_URL and REBEKAH_DASH_PUSH_KEY, or neither")
+            return problems
+        url = urllib.parse.urlsplit(cfg.dash_url)
+        host = (url.hostname or "").lower()
+        if url.scheme == "http" and host in LOOPBACK:
+            pass  # a local Dash (wrangler dev) or a test double
+        elif url.scheme != "https":
+            problems.append("REBEKAH_DASH_URL must be https:// (plain http only to loopback)")
+        if not host or url.username or url.password or url.query or url.fragment:
+            problems.append("REBEKAH_DASH_URL must be a plain origin, e.g. https://dash.ragbaz.cc")
+        if not DASH_PUSH_KEY_RE.match(cfg.dash_push_key):
+            problems.append("REBEKAH_DASH_PUSH_KEY is not a Dash push key (rbkp_...)")
+    for i, (url, key) in enumerate(cfg.dash_mirrors, 1):
+        problems.extend("mirror %d: %s" % (i, p) for p in _dash_endpoint_problems(url, key))
     if cfg.dash_poll < 10:
         problems.append("REBEKAH_DASH_POLL_INTERVAL must be an integer >= 10 (seconds)")
     if cfg.dash_heartbeat < max(cfg.dash_poll, 10):
@@ -1768,14 +2167,24 @@ def dash_problems(cfg):
 
 
 class DashPusher:
-    """Push this instance's /api/v1 views to Dash; see the section comment."""
+    """Push this instance's /api/v1 views to Dash; see the section comment.
 
-    def __init__(self, cfg, auth, clock=time.monotonic, log=None):
+    target overrides the primary (url, key) pair from cfg for a mirror, and
+    commands=False makes it push-and-poll only: mirrors answer refresh polls
+    but never take commands, so a click on a test Dash cannot move the real
+    instance.
+    """
+
+    def __init__(self, cfg, auth, clock=time.monotonic, log=None, target=None, commands=True):
         self.cfg = cfg
         self.auth = auth
         self.clock = clock
         self.log = log or (lambda msg: sys.stderr.write("rebekah-gateway: dash: " + msg + "\n"))
-        url = urllib.parse.urlsplit(cfg.dash_url)
+        url_str, self._dash_key = target if target is not None else (cfg.dash_url, cfg.dash_push_key)
+        self._dash_url = url_str
+        self._rbq = cfg.dash_transport == "rbq" and (target is None or target == (cfg.dash_url, ""))
+        self.commands = commands
+        url = urllib.parse.urlsplit(url_str or "")
         self._https = url.scheme == "https"
         self._host = url.hostname
         self._port = url.port or (443 if self._https else 80)
@@ -1801,10 +2210,19 @@ class DashPusher:
             "change-sets": v1_changesets(kanban),
             "oversight": v1_oversight(self.cfg),
             "daily-agenda": v1_daily_agenda(self.cfg),
+            "change-requests": v1_change_requests(self.cfg),
         }
+        # Publish disabled/unavailable as well as ready/empty: absence of a view
+        # must not be confused with zero tasks or a disconnected instance.
+        views["frog-kanban"] = v1_frog_kanban(self.cfg)
         # A large optional edition must not prevent the existing work/review
         # views from reaching Dash. Check the aggregate, not just each view.
-        body = {"schema": DASH_ENVELOPE, "views": views}
+        body = {"schema": DASH_ENVELOPE, "views": views, "schedule": {"next_push_at": 9999999999}}
+        if "frog-kanban" in views and len(json.dumps(body, separators=(",", ":")).encode()) > DASH_MAX_PUSH:
+            frog = views["frog-kanban"]
+            views["frog-kanban"] = {"schema": frog["schema"], "source": "rebekah-gateway",
+                "observed_at": frog["observed_at"], "status": "unavailable", "stale": True,
+                "read_only": True, "source_observed_at": None, "revision": None, "lanes": [], "items": []}
         if len(json.dumps(body, separators=(",", ":")).encode()) > DASH_MAX_PUSH:
             agenda = views["daily-agenda"]
             views["daily-agenda"] = {"schema": agenda["schema"], "source": "rebekah-gateway",
@@ -1862,8 +2280,10 @@ class DashPusher:
 
     def _call(self, method, path, body=None):
         """(status, parsed JSON or None, Retry-After seconds or None). Raises OSError."""
+        if self._rbq:
+            return self._call_rbq(method, path, body)
         headers = {
-            "Authorization": "Bearer " + self.cfg.dash_push_key,
+            "Authorization": "Bearer " + self._dash_key,
             "Accept": "application/json",
             "User-Agent": "rebekah-gateway/dash-push",
         }
@@ -1897,6 +2317,40 @@ class DashPusher:
             retry = None
         return resp.status, data if isinstance(data, dict) else None, retry
 
+    def _call_rbq(self, method, path, body):
+        import subprocess
+        actions = {("GET", "/api/connector/pending"): "pending",
+                   ("POST", "/api/connector/push"): "push",
+                   ("POST", "/api/connector/results"): "results"}
+        action = actions.get((method, path))
+        if action is None:
+            raise OSError("unsupported RBQ connector operation")
+        payload = json.dumps(body, separators=(",", ":")).encode() if body is not None else None
+        if payload is not None and len(payload) > DASH_MAX_PUSH:
+            raise OSError("RBQ connector envelope exceeds limit")
+        # No gateway/admin/governance credentials reach the child process.
+        child_env = {key: os.environ[key] for key in (
+            "PATH", "HOME", "TMPDIR", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS",
+            "SSL_CERT_FILE", "NIX_SSL_CERT_FILE") if key in os.environ}
+        try:
+            result = subprocess.run([self.cfg.rbq, "dash", "--credential-store", self.cfg.dash_credential_store,
+                "--seal", self.cfg.dash_credential_seal, "connector", "--credential", self.cfg.dash_credential_id,
+                "--dash", self._dash_url, "--instance", self.cfg.dash_instance_id, action], input=payload, capture_output=True,
+                timeout=DASH_TIMEOUT + 30, env=child_env, check=False)
+            if result.returncode or len(result.stdout) > DASH_MAX_RESPONSE * 2:
+                raise OSError("RBQ connector credential is unavailable or response exceeds limit")
+            response = json.loads(result.stdout)
+            status = response.get("status")
+            data = response.get("body")
+            retry = response.get("retry_after")
+            if not isinstance(status, int) or isinstance(status, bool) or not 100 <= status <= 599:
+                raise ValueError("invalid status")
+            if retry is not None and (not isinstance(retry, int) or isinstance(retry, bool) or retry < 0):
+                raise ValueError("invalid retry")
+            return status, data if isinstance(data, dict) else None, retry
+        except (ValueError, AttributeError, subprocess.SubprocessError) as exc:
+            raise OSError("invalid or unavailable RBQ connector response") from exc
+
     def _failed(self, why):
         self.failures += 1
         self._note("failing", "cannot reach Dash (%s); retrying with backoff" % why)
@@ -1917,8 +2371,12 @@ class DashPusher:
         self.last_call = now
         try:
             if due:
+                # Report the actual heartbeat deadline, using wall-clock UTC
+                # for delivery while the scheduler itself remains monotonic.
+                next_push_at = int(time.time() + max(1, now + self.cfg.dash_heartbeat - self.clock()))
                 status, data, retry = self._call(
-                    "POST", "/api/connector/push", {"schema": DASH_ENVELOPE, "views": views})
+                    "POST", "/api/connector/push", {"schema": DASH_ENVELOPE, "views": views,
+                    "schedule": {"next_push_at": next_push_at}})
             else:
                 status, data, retry = self._call("GET", "/api/connector/pending")
         except (OSError, http.client.HTTPException) as exc:
@@ -1938,16 +2396,19 @@ class DashPusher:
         self.failures = 0
         self.poll_every = self._poll_interval(data)
         # A decision changes what the views show: push them again at once.
-        decided = self.take_commands(data)
-        self.report()
+        # Mirrors skip this whole branch: their Dash is a test surface whose
+        # decisions must never execute here (see commands=False).
+        decided = self.take_commands(data) if self.commands else False
+        if self.commands:
+            self.report()
         if due:
             self.last_digest = digest
             self.last_push = now
             self.refresh = bool((data or {}).get("refresh_requested")) or decided
-            self._note("ok", "pushing to %s" % self.cfg.dash_url)
+            self._note("ok", "pushing to %s" % self._dash_url)
             return 0 if decided else self._wait(now)
         self.refresh = bool((data or {}).get("refresh_requested")) or decided
-        self._note("ok", "pushing to %s" % self.cfg.dash_url)
+        self._note("ok", "pushing to %s" % self._dash_url)
         # Someone asked for fresh data: push now, not at the next poll.
         return 0 if self.refresh else self._wait(now)
 
@@ -1961,6 +2422,8 @@ class DashPusher:
     def _wait(self, now):
         """Seconds to the next round: the next poll, or sooner to watch for holds."""
         until_poll = max(self.poll_every - (now - (self.last_call or now)), 1)
+        if self.last_push is not None:
+            until_poll = min(until_poll, max(self.cfg.dash_heartbeat - (now - self.last_push), 1))
         if self.cfg.ephor_state == "enabled":
             return min(DASH_WATCH, until_poll)
         return until_poll
@@ -1974,12 +2437,18 @@ class DashPusher:
                 delay = self._failed(type(exc).__name__)
 
 
-def start_dash_pusher(cfg, auth):
-    stop = threading.Event()
-    pusher = DashPusher(cfg, auth)
-    thread = threading.Thread(target=pusher.run, args=(stop,), name="dash-push", daemon=True)
-    thread.start()
-    return stop
+def start_dash_pushers(cfg, auth):
+    """One background thread per Dash target (primary first, then mirrors);
+    returns their stop events. Mirrors never take commands."""
+    stops = []
+    for i, target in enumerate(cfg.dash_targets):
+        stop = threading.Event()
+        pusher = DashPusher(cfg, auth, target=target, commands=(i == 0))
+        thread = threading.Thread(target=pusher.run, args=(stop,),
+                                  name="dash-push" if i == 0 else "dash-push-%d" % i, daemon=True)
+        thread.start()
+        stops.append(stop)
+    return stops
 
 
 def build_server(cfg, auth):
@@ -2021,10 +2490,10 @@ def main(argv=None):
     )
     httpd = build_server(cfg, auth)
     if cfg.dash_enabled:
-        start_dash_pusher(cfg, auth)
+        start_dash_pushers(cfg, auth)
         sys.stderr.write(
             "rebekah-gateway: pushing to %s every %ds (checks every %ds)\n"
-            % (cfg.dash_url, cfg.dash_heartbeat, cfg.dash_poll)
+            % (", ".join(url for url, _ in cfg.dash_targets), cfg.dash_heartbeat, cfg.dash_poll)
         )
     try:
         httpd.serve_forever()

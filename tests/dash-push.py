@@ -16,6 +16,7 @@ import subprocess
 import sys
 import threading
 import time
+from unittest.mock import patch
 import unittest
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -96,6 +97,10 @@ class Dash(BaseHTTPRequestHandler):
 
 OVERSIGHT_TOKEN = "oversight-token-0123456789"
 WRITE_TOKEN = "weftmark-write-0123456789"
+# The audit chain entry a decided hold now carries back to the gateway, which
+# reports it to Dash so the command id and the entry reconcile.
+CHAIN_ENTRY_ID = "chain-e-0001"
+CHAIN_HASH = hashlib.sha256(b"rebekah-dash-push").hexdigest()
 
 
 class Ephor(BaseHTTPRequestHandler):
@@ -270,6 +275,30 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual(config(REBEKAH_DASH_URL="https://dash.ragbaz.cc").validate(), [])
         self.assertEqual(config().validate(), [])
 
+    def test_change_requests_disabled_when_no_forge_configured(self):
+        cfg = config()
+        self.assertEqual(cfg.forge_repos, [])
+        result = gw.v1_change_requests(cfg)
+        self.assertEqual(result["schema"], "rebekah.change-request-list.v1")
+        self.assertEqual(result["enabled"], False)
+        self.assertEqual(result["count"], 0)
+        self.assertEqual(result["stale"], False)
+
+    def test_change_requests_parses_repo_and_token(self):
+        cfg = config(REBEKAH_FORGE_REPOS="github/tabenius/frog|ghp_xxx gitlab/group/project|glpat-yyy")
+        self.assertEqual(cfg.forge_repos, [
+            ("github/tabenius/frog", "ghp_xxx"),
+            ("gitlab/group/project", "glpat-yyy"),
+        ])
+
+    def test_change_requests_fails_soft_when_forge_unreachable(self):
+        cfg = config(REBEKAH_FORGE_REPOS="github/tabenius/frog|ghp_xxx")
+        result = gw.v1_change_requests(cfg)
+        self.assertEqual(result["schema"], "rebekah.change-request-list.v1")
+        self.assertEqual(result["enabled"], True)
+        self.assertEqual(result["count"], 0)
+        self.assertTrue(result["stale"])
+
 
 class PusherTest(unittest.TestCase):
     def setUp(self):
@@ -288,17 +317,28 @@ class PusherTest(unittest.TestCase):
         self.assertEqual(req["auth"], "Bearer " + KEY)
         body = req["body"]
         self.assertEqual(body["schema"], "rebekah.dash-push.v1")
+        self.assertGreater(body["schedule"]["next_push_at"], int(time.time()))
+
         self.assertEqual({k: v["schema"] for k, v in body["views"].items()}, {
             "system": "rebekah.system.v1",
             "attention": "rebekah.attention.v1",
             "change-sets": "rebekah.change-set-list.v1",
+            "change-requests": "rebekah.change-request-list.v1",
             "oversight": "rebekah.oversight.v1",
-            "daily-agenda": "rebekah.daily-agenda.v1",
+        "daily-agenda": "rebekah.daily-agenda.v1",
+        "frog-kanban": "rebekah.frog-kanban.v1",
         })
         self.assertEqual(body["views"]["change-sets"]["items"][0]["id"], "cs-1")
         self.assertEqual(body["views"]["attention"]["items"][0]["reason"], "dirty_worktree")
         for view in body["views"].values():
             self.assertRegex(view["observed_at"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+
+    def test_heartbeat_deadline_is_reported_and_limits_the_next_wait(self):
+        with patch.object(gw.time, 'time', return_value=2000000000):
+            self.pusher.step()
+        self.assertEqual(Dash.requests[-1]['body']['schedule']['next_push_at'], 2000000300)
+        self.pusher.last_call = self.clock.t + 298
+        self.assertEqual(self.pusher._wait(self.clock.t + 298), 2)
 
     def test_unchanged_views_only_poll_until_the_heartbeat(self):
         self.pusher.step()
@@ -572,6 +612,7 @@ class DecisionsTest(unittest.TestCase):
         decide = [p for m, p in Gate.calls if m == "oversight.decide"]
         self.assertEqual(len(decide), 1)
         self.assertEqual((decide[0]["decision"], decide[0]["reviewer"]), ("approve", "ada@example.com"))
+        self.assertEqual(decide[0]["external_ref"], "cmd-2000001", "the command id rides with the decision")
         self.assertEqual([c for c in Ephor.calls if c[0] == "/oversight/decide"], [], "not the bridge's")
         self.assertFalse(any(GATE_TOKEN in m for m in self.logs))
 
@@ -660,6 +701,34 @@ class DecisionsTest(unittest.TestCase):
         self.assertTrue(by_id["cmd-0000006"]["ok"])
         self.assertEqual(Ephor.holds["h2"]["target_queue"], "security")
         self.assertEqual(by_id["cmd-0000007"], {"id": "cmd-0000007", "ok": False, "error": "not_pending", "outcome": "denied"})
+        self.assertEqual([c for c in Ephor.calls if c[0] == "/oversight/defer"][0][2]["external_ref"], "cmd-0000005")
+        self.assertEqual([c for c in Ephor.calls if c[0] == "/oversight/escalate"][0][2]["external_ref"], "cmd-0000006")
+
+    def test_a_malformed_chain_link_is_dropped_not_reported(self):
+        # A decision whose audit entry comes back half-formed is still applied
+        # and reported, just without a chain link for Dash to hold.
+        cfg = config(EPHOR_PORT=str(EPHOR_PORT), EPHOR_OVERSIGHT_TOKEN=OVERSIGHT_TOKEN,
+                     REBEKAH_EPHOR_STATE="enabled")
+        cfg.nostoi_writer = self.capture_audit
+
+        def internal(_cfg, _name, method, _path, _body=None, **_kwargs):
+            if method == "GET":
+                return 200, {"action": hold("h-bad-chain")}
+            return 200, {"action": {"status": "approved",
+                                    "decision_evidence": {"entry_id": "bad id!", "hash": CHAIN_HASH}}}
+
+        command = {"id": "cmd-0000888", "kind": "oversight.decide",
+                   "requested_by": "ada@example.com",
+                   "params": {"request_id": "h-bad-chain", "decision": "approved",
+                              "rationale": "reviewed"}}
+        old = gw.internal_json
+        gw.internal_json = internal
+        try:
+            result = gw.apply_command(cfg, command, now_ms=1_700_000_000_000)
+        finally:
+            gw.internal_json = old
+
+        self.assertEqual(result, {"id": "cmd-0000888", "ok": True, "outcome": "approved"})
 
     def test_a_review_is_recorded_in_weftmark_as_the_reviewer(self):
         self.give({"id": "cmd-0000008", "kind": "review.record", "requested_by": "ada@example.com",
