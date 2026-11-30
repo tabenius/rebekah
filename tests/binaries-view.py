@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Published-binaries view: opt-in, bounded, provenance only as recorded."""
 import copy
+import os
+import tempfile
 import http.client
 import importlib.util
 import json
@@ -74,6 +76,40 @@ class BinariesViewTests(unittest.TestCase):
         for run in [runner(returncode=1), runner(raises=FileNotFoundError()),
                     runner(raises=subprocess.TimeoutExpired("rbq", 15))]:
             self.assertEqual(gw.v1_binaries(self.cfg, run=run)["status"], "unavailable")
+
+    def test_storage_root_is_passed_only_when_configured(self):
+        seen = []
+        def run(argv, **kwargs):
+            seen.append(argv)
+            return runner()(argv, **kwargs)
+        gw.v1_binaries(self.cfg, run=run)
+        self.assertNotIn("--storage-root", seen[-1])
+        cfg = gw.Config({"REBEKAH_BINARIES": "enabled", "REBEKAH_RBQ_STORAGE_ROOT": "/run/rbq-binaries"})
+        gw.v1_binaries(cfg, run=run)
+        self.assertEqual(seen[-1][-2:], ["--storage-root", "/run/rbq-binaries"])
+        bad = gw.Config({"REBEKAH_BINARIES": "enabled", "REBEKAH_RBQ_STORAGE_ROOT": "relative"})
+        self.assertTrue(any("REBEKAH_RBQ_STORAGE_ROOT" in p for p in bad.validate()))
+
+    def launch(self, binaries_dir):
+        with tempfile.TemporaryDirectory() as directory:
+            fake = Path(directory) / "podman"
+            fake.write_text('#!/bin/sh\nif [ "$1" = run ]; then printf "%s\\n" "$@"; fi\n')
+            fake.chmod(0o755)
+            return subprocess.run(["bash", str(ROOT / "deploy/podman/rebekah-run")], capture_output=True, text=True,
+                env={**os.environ, "PATH": directory + ":" + os.environ["PATH"], "REBEKAH_IMAGE": "sha256:fixture",
+                     "REBEKAH_WORKSPACE": str(ROOT), "REBEKAH_ENV_FILE": directory + "/none",
+                     "REBEKAH_BINARIES_HOST_DIR": binaries_dir})
+
+    def test_launcher_mounts_only_the_binaries_layer_read_only(self):
+        with tempfile.TemporaryDirectory() as home:
+            layer = Path(home) / "objects" / "binaries"; layer.mkdir(parents=True)
+            result = self.launch(str(layer))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn(f"type=bind,src={layer},dst=/run/rbq-binaries/binaries,ro", result.stdout)
+            self.assertIn("REBEKAH_RBQ_STORAGE_ROOT=/run/rbq-binaries", result.stdout)
+            # The rbq home or object root is refused: other layers must stay on the host.
+            for wrong in (str(Path(home) / "objects"), home, "relative/binaries", str(layer) + ",x"):
+                self.assertNotEqual(self.launch(wrong).returncode, 0, wrong)
 
     def test_disabled_by_default_and_not_pushed_unless_enabled(self):
         cfg = gw.Config({"REBEKAH_AUTH_PASSWORD": "0"})

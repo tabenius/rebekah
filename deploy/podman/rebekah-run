@@ -15,6 +15,8 @@
 #   REBEKAH_ENV_FILE   extra container env (no secrets)  (default: ~/.config/rebekah/container.env)
 #   REBEKAH_RUNTIME_STATUS_DIR host snapshot directory (optional, read-only)
 #   REBEKAH_DAILY_AGENDA_HOST_DIR generated agenda directory (optional, read-only)
+#   REBEKAH_BINARIES_HOST_DIR rbq binaries layer, e.g. ~/.rbq/objects/binaries
+#                      (optional, read-only; only that layer, never the rbq home)
 #
 # Secrets are Podman secrets, passed as environment variables inside the
 # container only, so `podman inspect` does not show them. Each is used when it
@@ -106,6 +108,17 @@ if [[ -n "${REBEKAH_DAILY_AGENDA_HOST_DIR:-}" ]]; then
   # Mount the directory, not files: generation atomically replaces each file.
   args+=(--mount "type=bind,src=$agenda_dir,dst=/run/daily-agenda,ro")
   args+=(--env "REBEKAH_DAILY_AGENDA_DIR=/run/daily-agenda")
+fi
+if [[ -n "${REBEKAH_BINARIES_HOST_DIR:-}" ]]; then
+  binaries_dir="$REBEKAH_BINARIES_HOST_DIR"
+  if [[ ! -d "$binaries_dir" || "$binaries_dir" != /* || "$binaries_dir" == *,* || "$(basename "$binaries_dir")" != binaries ]]; then
+    printf 'rebekah-run: binaries directory must be an absolute, existing rbq layer named binaries, with no comma\n' >&2
+    exit 1
+  fi
+  # Only the binaries layer is visible: other layers, configs and credentials
+  # in the rbq home stay on the host. The view still needs REBEKAH_BINARIES=enabled.
+  args+=(--mount "type=bind,src=$binaries_dir,dst=/run/rbq-binaries/binaries,ro")
+  args+=(--env "REBEKAH_RBQ_STORAGE_ROOT=/run/rbq-binaries")
 fi
 for pair in \
   rebekah-dash-push-key:REBEKAH_DASH_PUSH_KEY \

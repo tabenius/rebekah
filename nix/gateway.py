@@ -238,6 +238,8 @@ class Config:
         self.rbq = env.get("REBEKAH_RBQ", "/usr/local/bin/rbq").strip()
         # Published binaries (rbq's binaries layer) are an opt-in read-only view.
         self.binaries = env.get("REBEKAH_BINARIES", "").strip() == "enabled"
+        # A read-only rbq object root holding only the binaries layer (see rebekah-run).
+        self.rbq_storage_root = env.get("REBEKAH_RBQ_STORAGE_ROOT", "").strip()
         if self.dash_transport == "rbq":
             # Explicit selection only, never an automatic fallback between keys.
             self.dash_push_key = ""
@@ -308,6 +310,8 @@ class Config:
             problems.extend(dash_problems(self))
         if self.daily_agenda_dir and not os.path.isabs(self.daily_agenda_dir):
             problems.append("REBEKAH_DAILY_AGENDA_DIR must be an absolute directory path")
+        if self.rbq_storage_root and not os.path.isabs(self.rbq_storage_root):
+            problems.append("REBEKAH_RBQ_STORAGE_ROOT must be an absolute directory path")
         if "frog" in self.backends:
             host, port, _ = self.backends["frog"]
             if host not in LOOPBACK or not 1 <= port <= 65535:
@@ -857,8 +861,10 @@ def v1_binaries(cfg, run=subprocess.run):
     if not cfg.binaries:
         return out
     try:
-        done = run([cfg.rbq, "binaries", "list", "--json", "--no-fetch", "--color", "never"],
-                   capture_output=True, text=True, timeout=15, check=False)
+        argv = [cfg.rbq, "binaries", "list", "--json", "--no-fetch", "--color", "never"]
+        if cfg.rbq_storage_root:
+            argv += ["--storage-root", cfg.rbq_storage_root]
+        done = run(argv, capture_output=True, text=True, timeout=15, check=False)
         if done.returncode != 0:
             return out
         snapshots = json.loads(done.stdout).get("snapshots")

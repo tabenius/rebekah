@@ -9,6 +9,13 @@ REBEKAH_BINARIES=enabled
 REBEKAH_RBQ=/usr/local/bin/rbq   # absolute path; same binary as the RBQ connector
 ```
 
+Under `deploy/podman/rebekah-run`, set `REBEKAH_BINARIES_HOST_DIR` to the host's
+rbq binaries layer (for example `~/.rbq/objects/binaries`). The launcher mounts
+only that layer read-only at `/run/rbq-binaries/binaries` and sets
+`REBEKAH_RBQ_STORAGE_ROOT=/run/rbq-binaries`, which the gateway passes to
+`rbq binaries list --storage-root`. Other layers, rbq configuration and
+credentials never enter the container.
+
 `GET /api/v1/binaries` (gateway auth, read-only) returns
 `rebekah.binaries.v1`: one item per published tool, newest first, at most 500.
 Each item carries `tool`, `version`, `sha256`, `bytes`, `target`, `source`,
