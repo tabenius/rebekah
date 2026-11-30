@@ -31,6 +31,8 @@ the whole off-grid story) works with the Python standard library alone.
 
 from __future__ import annotations
 
+from pydantic import BaseModel, Field
+
 import base64
 import hashlib
 import hmac
@@ -611,6 +613,27 @@ def fetch_kanban(cfg):
     return backend_get_json(cfg, "weftmark", "/v0/kanban")
 
 
+
+
+class FrogTask(BaseModel):
+    """Frog task schema, shared with TypeScript via frog-task-schema.json."""
+    id: str
+    title: str
+    priority: str  # p0, p1, p2, p3
+    status: str  # idea, blocked, in_progress, done
+    lane: str  # idea, blocked, in_progress, done
+    repository: str | None = None
+    assignee: str | None = None
+    ready: bool | None = None
+    unmetDependencies: list[str] = []
+    dependencies: list[str] = []
+    blocks: list[str] = []
+    tags: list[str] = []
+    createdAt: str | None = None
+    updatedAt: str | None = None
+    statusObservedAt: str | None = None
+    files: list[str] | None = None
+
 def v1_frog_kanban(cfg):
     """Private, bounded Frog tasks; keep source freshness distinct from gateway read."""
     out = {"schema": "rebekah.frog-kanban.v1", "source": "rebekah-gateway",
@@ -623,8 +646,21 @@ def v1_frog_kanban(cfg):
     if status != 200 or not isinstance(data, dict):
         return out
     try:
-        if data.get("schema") != "frog.kanban-projection.v0" or data.get("source") != "frog" or data.get("read_only") is not True:
-            raise ValueError("not a Frog projection")
+        # Validate against shared FrogTask schema
+        validated = []
+        for card in data.get("cards", []):
+            try:
+                task = FrogTask(**{k: card.get(k) for k in [
+                    "id", "title", "priority", "status", "lane", "repository",
+                    "assignee", "ready", "unmetDependencies", "dependencies",
+                    "blocks", "tags", "createdAt", "updatedAt", "statusObservedAt", "files"
+                ]})
+                validated.append(task)
+            except Exception:
+                raise ValueError("invalid card")
+
+        if len(validated) != len(data.get("cards", [])):
+            raise ValueError("card validation failed")
         observed = _agenda_time(data.get("observed_at"))
         age = (datetime.now(timezone.utc) - observed).total_seconds()
         if age < -300:
