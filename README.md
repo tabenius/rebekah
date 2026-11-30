@@ -8,6 +8,8 @@
 
 Optional live **Frog tasks** board alongside WeftMark Work:
 [source, authentication and Dash rollout](docs/FROG-KANBAN.md).
+Optional **published binaries** view with recorded provenance:
+[configuration and contract](docs/BINARIES.md).
 
 <p align="center">
   A reproducible, self-hosted runtime for governed agentic software work.

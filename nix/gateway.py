@@ -236,6 +236,8 @@ class Config:
         self.dash_credential_id = env.get("REBEKAH_DASH_CREDENTIAL_ID", "auto").strip()
         self.dash_credential_seal = env.get("REBEKAH_DASH_CREDENTIAL_SEAL", "secret-service").strip()
         self.rbq = env.get("REBEKAH_RBQ", "/usr/local/bin/rbq").strip()
+        # Published binaries (rbq's binaries layer) are an opt-in read-only view.
+        self.binaries = env.get("REBEKAH_BINARIES", "").strip() == "enabled"
         if self.dash_transport == "rbq":
             # Explicit selection only, never an automatic fallback between keys.
             self.dash_push_key = ""
@@ -836,6 +838,59 @@ def _agenda_governed(value):
             "scope_collisions": _agenda_count(change.get("scope_collisions")),
         })
     return {"available": True, "reason": "", "change_sets": projected}
+
+
+BINARY_TEXT_LIMITS = {"tool": 64, "version": 64, "target": 100, "source": 500,
+    "build_command": 500, "install_path": 300, "note": 500, "snapshot_id": 200}
+SOURCE_COMMIT = re.compile(r"@([0-9a-f]{40})$")
+
+
+def v1_binaries(cfg, run=subprocess.run):
+    """Published tool binaries with provenance, from `rbq binaries list`.
+
+    Read-only and bounded. Provenance is what the publisher recorded; the
+    commit is parsed only from a `<remote>@<40-hex>` source, never guessed.
+    """
+    out = {"schema": "rebekah.binaries.v1", "source": "rebekah-gateway",
+           "observed_at": _iso_now(), "status": "disabled" if not cfg.binaries else "unavailable",
+           "read_only": True, "items": []}
+    if not cfg.binaries:
+        return out
+    try:
+        done = run([cfg.rbq, "binaries", "list", "--json", "--no-fetch", "--color", "never"],
+                   capture_output=True, text=True, timeout=15, check=False)
+        if done.returncode != 0:
+            return out
+        snapshots = json.loads(done.stdout).get("snapshots")
+        if not isinstance(snapshots, list) or len(snapshots) > 1000:
+            raise ValueError("invalid snapshot list")
+        items = []
+        for snapshot in snapshots:
+            if not isinstance(snapshot, dict) or not isinstance(snapshot.get("tools"), list):
+                raise ValueError("invalid snapshot")
+            published = _agenda_time(snapshot.get("created_at")).isoformat()
+            for tool in snapshot["tools"]:
+                if not isinstance(tool, dict) or not re.fullmatch(r"[0-9a-f]{64}", str(tool.get("sha256", ""))):
+                    raise ValueError("invalid tool")
+                item = {"sha256": tool["sha256"], "published_at": published,
+                        "snapshot_id": snapshot.get("id"),
+                        "bytes": tool.get("bytes") if isinstance(tool.get("bytes"), int) else None}
+                for key in ("tool", "version", "target", "source", "build_command", "install_path", "note"):
+                    item.setdefault(key, tool.get(key))
+                for key, limit in BINARY_TEXT_LIMITS.items():
+                    value = item.get(key)
+                    if value is None and key not in ("tool", "version", "snapshot_id"):
+                        continue
+                    if not isinstance(value, str) or not value or len(value) > limit:
+                        raise ValueError(f"invalid {key}")
+                match = SOURCE_COMMIT.search(item.get("source") or "")
+                item["source_commit"] = match.group(1) if match else None
+                items.append(item)
+        items.sort(key=lambda i: i["published_at"], reverse=True)
+        out.update(status="ready", items=items[:500])
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, subprocess.TimeoutExpired, json.JSONDecodeError):
+        out.update(status="unavailable", items=[])
+    return out
 
 
 def v1_daily_agenda(cfg):
@@ -1710,6 +1765,14 @@ def make_handler(cfg, auth):
                 return
             self._json(200, v1_daily_agenda(cfg))
 
+        def _serve_v1_binaries(self):
+            if self._authed() is None:
+                return
+            if self.command not in ("GET", "HEAD"):
+                self._fail(405, "read only")
+                return
+            self._json(200, v1_binaries(cfg))
+
         def _serve_v1_frog_kanban(self):
             if self._authed() is None:
                 return
@@ -1970,6 +2033,9 @@ def make_handler(cfg, auth):
             if raw_path in ("/api/v1/frog-kanban", "/api/v1/frog-kanban/"):
                 self._serve_v1_frog_kanban()
                 return
+            if raw_path in ("/api/v1/binaries", "/api/v1/binaries/"):
+                self._serve_v1_binaries()
+                return
             if raw_path in ("/api/v1/attention", "/api/v1/attention/"):
                 self._serve_v1_attention()
                 return
@@ -2215,6 +2281,8 @@ class DashPusher:
         # Publish disabled/unavailable as well as ready/empty: absence of a view
         # must not be confused with zero tasks or a disconnected instance.
         views["frog-kanban"] = v1_frog_kanban(self.cfg)
+        if self.cfg.binaries:
+            views["binaries"] = v1_binaries(self.cfg)
         # A large optional edition must not prevent the existing work/review
         # views from reaching Dash. Check the aggregate, not just each view.
         body = {"schema": DASH_ENVELOPE, "views": views, "schedule": {"next_push_at": 9999999999}}
