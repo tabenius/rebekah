@@ -316,7 +316,7 @@
   const LANES = ["backlog", "active", "review", "ready", "done"];
   let token = "";
   try { token = sessionStorage.getItem(TKEY) || ""; } catch (e) {}
-  let info = null, boardTimer = null, authCfg = null;
+  let info = null, boardTimer = null, authCfg = null, authAttempt = 0;
 
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => {
@@ -424,10 +424,18 @@
     const username = $("user").value.trim();
     const password = $("pass").value;
     if (!username || !password) { showAuthErr("Enter a username and password."); return; }
-    const r = await api("/api/login", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username, password }),
-    });
+    const attempt = ++authAttempt;
+    let r;
+    try {
+      r = await api("/api/login", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password }),
+      });
+    } catch (_) {
+      if (attempt === authAttempt) showAuthErr("Login request unavailable. Try again.");
+      return;
+    }
+    if (attempt !== authAttempt) return;
     if (!r.ok || !r.data || !r.data.token) {
       showAuthErr(r.status === 401 ? "Invalid username or password." : "Login failed (" + r.status + ").");
       return;
@@ -441,10 +449,19 @@
     showErr("");
     const t = $("token").value.trim();
     if (t) token = t;                 // memory only until verified + consented
-    const r = await api("/api/info");
-    if (!r.ok) {
+    const attempt = ++authAttempt;
+    let r;
+    try { r = await api("/api/info"); }
+    catch (_) { r = {ok:false,status:0}; }
+    if (attempt !== authAttempt) return;
+    if (!r.ok || !r.data || typeof r.data !== "object") {
+      info = null;
+      resetOperatorViews();
+      $("tab-frog").classList.add("hidden");
+      $("tab-agenda").classList.add("hidden");
+      $("agendaEntry").classList.add("hidden");
       setConnected(false);
-      showErr(r.status === 401 ? "Unauthorized — check the bearer token." : "Gateway error (" + r.status + ").");
+      showErr(r.status === 401 ? "Unauthorized — check the bearer token." : "Gateway unavailable (" + r.status + ").");
       return;
     }
     resetOperatorViews();
@@ -476,6 +493,8 @@
   }
 
   async function signout() {
+    // A delayed login or connection handshake may not revive a signed-out UI.
+    authAttempt += 1;
     // Start revocation with the old token, but clear local private views now,
     // not after a potentially delayed network response.
     const logout = token && !DEMO ? api("/api/logout", {method:"POST"}).catch(() => {}) : Promise.resolve();
@@ -807,7 +826,7 @@
   // One React bundle when installed; older images use the existing FrogBoard.
   let frogMount = null, frogMounting = null, frogGeneration = 0;
   async function frogLoad(generation, connection) {
-    const response = await api("/api/v1/frog-kanban");
+    const response = await api("/api/v1/frog-kanban", {maxBytes:512*1024});
     if (generation !== frogGeneration || info !== connection) throw new Error("Previous session");
     if (response.status === 401 || response.status === 403) throw new Error("Authorization lost. Sign in again to read private Frog tasks.");
     if (!response.ok) throw new Error("Frog unavailable (" + response.status + "). Task state is unknown.");

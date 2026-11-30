@@ -90,14 +90,24 @@ def _iso_now():
 def operator_views_available(ui_dir):
     """Advertise only a complete, pinned local bundle. This is package
     integrity, not a signature or authorization; the packaged UI is trusted."""
-    directory = os.path.join(ui_dir, "operator-views")
     root = os.path.realpath(ui_dir)
+    directory = os.path.join(root, "operator-views")
     try:
+        if not stat.S_ISDIR(os.lstat(directory).st_mode):
+            return False
+
         def read(name, limit):
-            path = os.path.realpath(os.path.join(directory, name))
-            if not path.startswith(root + os.sep) or not os.path.isfile(path):
-                raise ValueError("not a packaged file")
-            with open(path, "rb") as handle:
+            path = os.path.join(directory, name)
+            # Refuse even in-tree symlinks and special files. O_NONBLOCK also
+            # prevents an accidentally substituted FIFO from stalling a reader.
+            if not stat.S_ISREG(os.lstat(path).st_mode):
+                raise ValueError("not a packaged regular file")
+            flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+            fd = os.open(path, flags)
+            with os.fdopen(fd, "rb") as handle:
+                metadata = os.fstat(handle.fileno())
+                if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > limit:
+                    raise ValueError("invalid operator asset")
                 data = handle.read(limit + 1)
             if len(data) > limit:
                 raise ValueError("operator asset too large")
@@ -113,8 +123,10 @@ def operator_views_available(ui_dir):
                 or any(receipt.get(k) != pin[k] for k in ("source", "commit", "version", "asset"))):
             return False
         payload = read(pin["asset"], 2 * 1024 * 1024)
-        return bool(payload) and receipt.get("sha256") == hashlib.sha256(payload).hexdigest()
-    except (OSError, ValueError, TypeError, AttributeError, KeyError):
+        return (bool(payload) and type(receipt.get("bytes")) is int
+                and receipt["bytes"] == len(payload)
+                and receipt.get("sha256") == hashlib.sha256(payload).hexdigest())
+    except (OSError, ValueError, TypeError, AttributeError, KeyError, RecursionError):
         return False
 
 

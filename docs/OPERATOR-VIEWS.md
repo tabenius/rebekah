@@ -48,3 +48,15 @@ No local browser or container execution was performed by the connector.
 
 C1 is the current scope; C2 pairing and C3 preservation still use existing
 rbq contracts. Never merge UI authorization with native operations.
+
+## Host lifecycle regression
+
+The separate operator-views-host CI job exercises the real local gateway and
+console using a temporary, synthetic module with the same mount API. It
+requires no private Dash checkout. It checks anonymous denial, one module
+import for both views, immediate logout clearing, delayed agenda and reconnect
+responses, and remount on a subsequent sign-in. It is intentionally not an
+assertion that the real Dash renderer is installed or that its visual parity
+has been tested. The package check also verifies receipt byte count, refuses
+in-tree symlinks, special files and deeply nested invalid JSON. Run the same
+job locally with PLAYWRIGHT_MODULE set to the pinned Playwright module.

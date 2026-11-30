@@ -57,6 +57,25 @@ jobs:
       - name: Smoke test
         run: bash tests/smoke.sh
 
+  # The browser host test uses a synthetic module, not private Dash source.
+  # Run separately so Nix/image failures cannot hide operator lifecycle regressions.
+  operator-views-host:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install pinned browser harness
+        run: |
+          npm install --prefix "$RUNNER_TEMP/operator-browser" --no-save --ignore-scripts playwright-core@1.64.1
+          "$RUNNER_TEMP/operator-browser/node_modules/.bin/playwright-core" install --with-deps chromium
+      - name: Package integrity and authenticated host browser lifecycle
+        run: |
+          python3 tests/operator-views.py
+          PLAYWRIGHT_MODULE="$RUNNER_TEMP/operator-browser/node_modules/playwright-core/index.mjs" python3 tests/operator-views-host.py
+
   # The opt-in Ephor image. ephor-src is the private tabenius/BAZ.AI-governance
   # repository: EPHOR_READ_TOKEN is a PAT (or fine-grained token) with read
   # access to it. Without the secret (a fork, a public mirror) the job skips
