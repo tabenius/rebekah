@@ -17,9 +17,11 @@ try {
    await page.locator('#connect').click()
    await page.locator('#agendaEntry').waitFor({state:'visible'})
    await page.locator('#agendaOpen').click()
-   await page.locator('#agendaBody').getByText('Private synthetic agenda').waitFor()
+   // The shared views mount into open shadow roots. Assert the host's shadow
+   // content directly; Playwright text locators do not reliably pierce it.
+   await page.waitForFunction(() => document.querySelector('#agendaBody > div')?.shadowRoot?.textContent === 'Private synthetic agenda')
    await page.locator('#tab-frog').click()
-   await page.locator('#frogBoard').getByText('Private synthetic task').waitFor()
+   await page.waitForFunction(() => document.querySelector('#frogBoard')?.shadowRoot?.textContent === 'Private synthetic task')
  }
  await connect()
  assert.equal(await page.evaluate(()=>window.__operatorModuleLoads),1)
