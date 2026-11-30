@@ -35,6 +35,15 @@ export function mountDailyAgenda(host) {
     return !!raw;
   },unmount(){active=false;shadow.replaceChildren();}};
 }
+export function mountRuntimeInventory(host) {
+  const shadow=host.shadowRoot||host.attachShadow({mode:'open'});
+  let active=true;
+  return {update(raw) {
+    if(!active)return false;
+    shadow.textContent=raw?.components?.minotaur?.state||'Fixture unavailable';
+    return !!raw;
+  },unmount(){active=false;shadow.replaceChildren();}};
+}
 export function mountFrogBoard(host,options) {
   const shadow=host.shadowRoot||host.attachShadow({mode:'open'});
   let active=true;
@@ -77,6 +86,15 @@ def real_fixtures():
         "blocks":[],"tags":[],"created_at":source,"updated_at":source,"status_observed_at":source}]}
     return agenda,frog
 
+SYSTEM={"schema":"rebekah.system.v1","source":"rebekah-gateway","observed_at":NOW,
+        "backends":{},"ephor":{"state":"absent","exposed":False},
+        "runtime":{"schema":"ragbaz.runtime-status.v1","status":"stale","observed_at":NOW,
+                   "components":{"minotaur":{"installed":True,"enabled":False,"running":True,
+                                             "state":"running-but-not-enabled",
+                                             "health":{"status":"auth-required","quality":"http-status-only"}}},
+                   "summary":["Private synthetic host diagnostics"]},
+        "workflows":{},"urls":{}}
+
 class OperatorHost(unittest.TestCase):
     def test_authorized_shared_module_and_late_session_responses(self):
         self.exercise(False)
@@ -109,7 +127,7 @@ class OperatorHost(unittest.TestCase):
                 "REBEKAH_GATEWAY_TOKEN":"fixture-token","REBEKAH_AUTH_PASSWORD":"0",
                 "REBEKAH_GATEWAY_UI_DIR":str(ui)})
             server=ThreadingHTTPServer(("127.0.0.1",0),gw.make_handler(cfg,gw.Authenticator(cfg)))
-            with patch.object(gw,"v1_daily_agenda",return_value=agenda), patch.object(gw,"v1_frog_kanban",return_value=frog):
+            with patch.object(gw,"v1_daily_agenda",return_value=agenda), patch.object(gw,"v1_frog_kanban",return_value=frog), patch.object(gw,"v1_system",return_value=SYSTEM):
                 threading.Thread(target=server.serve_forever,daemon=True).start()
                 try:
                     env=dict(os.environ,GATEWAY=f"http://127.0.0.1:{server.server_port}",

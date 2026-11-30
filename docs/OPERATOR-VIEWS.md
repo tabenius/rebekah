@@ -77,3 +77,15 @@ It checks selection retention, text escaping, single module load, no external
 requests, and logout/reconnect races for the real asset. Missing vendored
 bytes fail this test; the synthetic mount API fixture remains separately tested.
 The real-asset run still mocks upstream data, not a deployed image or live Frog.
+
+## Runtime host preparation
+
+The System panel now bounds its response, invalidates late service and inventory
+responses on logout/reconnect/refresh, and immediately unmounts the runtime view.
+When the checked-in operator module offers the optional `mountRuntimeInventory`
+export, the panel passes only the raw runtime member. The local diagnostics
+remain a separate disclosure. The current reviewed pin has no runtime export;
+it intentionally retains the older display until a successful Dash build and
+reviewed receipt can be adopted. The host browser fixture covers the additive
+mount and the old pin, plus a delayed authenticated system response after logout.
+No change to the pinned bundle or deployment is included.
