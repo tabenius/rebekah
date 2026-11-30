@@ -1079,10 +1079,36 @@ def v1_attention(kanban):
     }
 
 
+def _change_set_tasks(kanban):
+    """change_set_id -> tasks bound to it, from WeftMark's own link records.
+
+    A task imported from Frog keeps its Frog slug as its id and a
+    `frog_snapshot` source, so `frog` marks ids that name a Frog card. Nothing
+    is inferred from titles or branch names.
+    """
+    frog = set()
+    for card in kanban.get("plan_cards") or []:
+        if isinstance(card, dict) and any(isinstance(src, dict) and src.get("kind") == "frog_snapshot"
+                                          for src in card.get("sources") or []):
+            frog.add(card.get("id"))
+    links = {}
+    for link in kanban.get("task_change_set_links") or []:
+        if not isinstance(link, dict):
+            continue
+        task, change_set, state = link.get("task_id"), link.get("change_set_id"), link.get("binding_state")
+        if not all(isinstance(v, str) and 0 < len(v) <= 200 for v in (task, change_set, state)):
+            continue
+        bound = links.setdefault(change_set, [])
+        if len(bound) < 20 and all(t["id"] != task for t in bound):
+            bound.append({"id": task, "frog": task in frog, "binding_state": state})
+    return links
+
+
 def v1_changesets(kanban):
     stale = not isinstance(kanban, dict)
     items = []
     if not stale:
+        tasks = _change_set_tasks(kanban)
         for card in (kanban.get("cards") or []):
             if card.get("kind") != "change_set":
                 continue
@@ -1095,6 +1121,7 @@ def v1_changesets(kanban):
                 "readiness": card.get("readiness"),
                 "evidence": {"total": ev.get("total"), "current": ev.get("current")},
                 "attention": card.get("attention") or [],
+                "tasks": tasks.get(card.get("id"), []),
             })
     return {
         "schema": "rebekah.change-set-list.v1",

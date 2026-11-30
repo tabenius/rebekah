@@ -41,6 +41,8 @@ jobs:
         run: python3 tests/daily-agenda.py
       - name: Test the published binaries view
         run: python3 tests/binaries-view.py
+      - name: Test the Change Set / task correlation spine
+        run: python3 tests/correlation-spine.py
       - name: Test deployment rollback and promotion
         run: python3 tests/rebekah-ab.py
       - name: Test the MCP bridge

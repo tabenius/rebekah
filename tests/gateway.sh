@@ -495,8 +495,10 @@ sbody="$(body -H "$auth_hdr" "http://127.0.0.1:$stale_port/api/v1/attention")"
 csl="$work/csl.json"; body -H "$auth_hdr" "$vbase/api/v1/change-sets" > "$csl"
 grep -q '"schema": "rebekah.change-set-list.v1"' "$csl" \
   && pass "/api/v1/change-sets carries its schema" || fail "cs list schema wrong: $(cat "$csl")"
-grep -q '"cs-1"' "$csl" && ! grep -q '"t-9"' "$csl" \
+python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); ids=[i["id"] for i in d["items"]]; assert "cs-1" in ids and "t-9" not in ids, ids' "$csl" \
   && pass "/api/v1/change-sets lists change sets, not tasks" || fail "cs list contents wrong: $(cat "$csl")"
+python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); cs={i["id"]: i for i in d["items"]}; assert [t["id"] for t in cs["cs-1"]["tasks"]] == ["t-9"], cs' "$csl" \
+  && pass "/api/v1/change-sets carries WeftMark task links" || fail "cs task links wrong: $(cat "$csl")"
 
 [ "$(code -H "$auth_hdr" "$vbase/api/v1/change-sets/nope")" = 404 ] \
   && pass "unknown change set -> 404" || fail "unknown change set not 404"
