@@ -18,7 +18,7 @@
       flake = false;
     };
     rbq-src = {
-      url = "github:tabenius/rebsync/0ad2d5ab79f24264b7eb805f4c620e89990cfeb3";
+      url = "github:tabenius/rebsync/7d8ffdbda83bf52fbed2342a8ba822264c3ad0c3";
       flake = false;
     };
     # Ephor is opt-in, and its source is private. Nix fetches every locked
