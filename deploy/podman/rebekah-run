@@ -24,6 +24,8 @@
 #   rebekah-dash-push-key  -> REBEKAH_DASH_PUSH_KEY
 #   rebekah-admin-password -> REBEKAH_ADMIN_PASSWORD
 #   rebekah-gateway-token  -> REBEKAH_GATEWAY_TOKEN
+#   rebekah-forge-repos    -> REBEKAH_FORGE_REPOS (provider/owner/repo|token entries;
+#                             tokens never belong in the container env file)
 set -euo pipefail
 
 image="${REBEKAH_IMAGE:?set REBEKAH_IMAGE, preferably to a digest}"
@@ -123,7 +125,8 @@ fi
 for pair in \
   rebekah-dash-push-key:REBEKAH_DASH_PUSH_KEY \
   rebekah-admin-password:REBEKAH_ADMIN_PASSWORD \
-  rebekah-gateway-token:REBEKAH_GATEWAY_TOKEN; do
+  rebekah-gateway-token:REBEKAH_GATEWAY_TOKEN \
+  rebekah-forge-repos:REBEKAH_FORGE_REPOS; do
   secret="${pair%%:*}"
   if podman secret exists "$secret"; then
     args+=(--secret "$secret,type=env,target=${pair#*:}")
