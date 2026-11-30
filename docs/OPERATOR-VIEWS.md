@@ -1,0 +1,79 @@
+# Shared operator views — consumer migration
+
+Dash PR #46 is merged at da95fb68a14fe34f9b8df6c97a9c37ca824809c6; its CI run 46416543525
+passed all four jobs, including the combined module browser fixture and real
+rbq interoperability. Rebekah's pinned consumer uses one static module for
+FrogBoard and Daily Agenda once the exact asset is built and vendored. The
+existing gateway still owns reads, credentials, permissions and transport.
+
+The generated module and matching PROVENANCE.json are now vendored at the
+original reviewed Dash pin. The previous PR CI passed the synthetic host
+fixture and image smoke. Real combined-renderer gateway parity and deployed
+image verification remain separate gates. Existing images without the asset
+retain their old renderers. No new runtime service.
+The gateway advertises operator_views only for complete matching pinned
+asset/receipt bytes (bounded checks). This is local package integrity,
+not a cryptographic signature or permission. Assets must remain in the
+trusted immutable UI directory. No external runtime code fetch.
+
+## Reproduce and install on Kali-1
+
+Use an authorized clean detached Dash checkout at the exact PIN.json commit,
+Node 22, npm and Chromium (install playwright-core Chromium after npm ci,
+or set CHROMIUM_PATH). From Rebekah:
+
+```sh
+python3 tools/vendor-operator-views.py --dash /path/to/clean/dash
+python3 tests/operator-views.py
+python3 tests/daily-agenda.py
+PLAYWRIGHT_MODULE=/absolute/path/to/dash/node_modules/playwright-core/index.mjs CHROMIUM_PATH=/usr/bin/chromium python3 tests/frog-board-ui.py
+```
+
+Set PLAYWRIGHT_MODULE/CHROMIUM_PATH to actual installed locations; if
+using the Playwright browser cache, omit CHROMIUM_PATH. Review the build
+receipt, commit both asset and PROVENANCE.json alongside the pin, and
+validate the real gateway browser with both views. The vendoring script
+runs Dash's Node and browser fixture and requires a clean checkout before
+and after. It will not install a failing or multi-file build. Do not copy
+credentials or deploy from this script.
+
+Before deleting the old renderers: test the existing Dash cross-host
+daily-agenda fixture against an actual gateway with the new module, including
+selection, stale/contract-mismatch state, hostile strings, command copying,
+mobile, logout/reconnect and delayed responses. Confirm exactly one module
+load for both views, no new remote requests, byte and gzip size comparison,
+and real image inclusion. Update test harnesses for shadow DOM if needed.
+The legacy board and agenda remain intentionally present until that gate.
+The browser's signout clears views immediately; old async results are ignored.
+No local browser or container execution was performed by the connector.
+
+C1 is the current scope; C2 pairing and C3 preservation still use existing
+rbq contracts. Never merge UI authorization with native operations.
+
+## Host lifecycle regression
+
+The separate operator-views-host CI job exercises the real local gateway and
+console using a temporary, synthetic module with the same mount API. It
+requires no private Dash checkout. It checks anonymous denial, one module
+import for both views, immediate logout clearing, delayed agenda and reconnect
+responses, and remount on a subsequent sign-in. It is intentionally not an
+assertion that the real Dash renderer is installed or that its visual parity
+has been tested. The package check also verifies receipt byte count, refuses
+in-tree symlinks, special files and deeply nested invalid JSON. Run the same
+job locally with PLAYWRIGHT_MODULE set to the pinned Playwright module.
+
+## Reconciliation — 30 November 2026
+
+Reconciled with Rebekah main 0f92891012f090477e96a8871029060bdb3504e0, retaining published-binaries and
+Change Set / Frog task correlation code and CI tests. The asset remains at
+the reviewed Dash pin; do not silently repin it. Combined CI must pass before
+removing the legacy rendering path. Prior CI 46432012122 was green;
+OCI interoperability 46432012246 failed independently. No production rollout
+or real-asset browser parity was verified in this connector session.
+
+The operator-views-host CI job now also runs the exact checked-in module
+through the real gateway with valid synthetic agenda and Frog projections.
+It checks selection retention, text escaping, single module load, no external
+requests, and logout/reconnect races for the real asset. Missing vendored
+bytes fail this test; the synthetic mount API fixture remains separately tested.
+The real-asset run still mocks upstream data, not a deployed image or live Frog.

@@ -316,7 +316,7 @@
   const LANES = ["backlog", "active", "review", "ready", "done"];
   let token = "";
   try { token = sessionStorage.getItem(TKEY) || ""; } catch (e) {}
-  let info = null, boardTimer = null, authCfg = null;
+  let info = null, boardTimer = null, authCfg = null, authAttempt = 0;
 
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => {
@@ -369,10 +369,30 @@
     const headers = Object.assign({}, opts.headers || {});
     if (token) headers["Authorization"] = "Bearer " + token;
     const res = await fetch(path, { method: opts.method || "GET", headers, body: opts.body });
-    const text = await res.text();
+    const text = opts.maxBytes ? await boundedText(res, opts.maxBytes) : await res.text();
     let data = text;
     try { data = JSON.parse(text); } catch (e) {}
     return { status: res.status, ok: res.ok, data };
+  }
+
+  // Bound the already authorized agenda response before parsing; no secret is
+  // passed into the shared component. The gateway also limits this edition.
+  async function boundedText(response, maximum) {
+    if (!response.body) return "";
+    const reader = response.body.getReader(), decoder = new TextDecoder("utf-8", {fatal:true});
+    let size = 0, text = "";
+    try {
+      while (true) {
+        const {done, value} = await reader.read();
+        if (done) return text + decoder.decode();
+        size += value.byteLength;
+        if (size > maximum) throw new Error("Agenda response exceeds its budget");
+        text += decoder.decode(value, {stream:true});
+      }
+    } catch (error) {
+      try { await reader.cancel(); } catch (_) {}
+      throw error;
+    } finally { reader.releaseLock(); }
   }
 
   function setConnected(ok) {
@@ -404,10 +424,18 @@
     const username = $("user").value.trim();
     const password = $("pass").value;
     if (!username || !password) { showAuthErr("Enter a username and password."); return; }
-    const r = await api("/api/login", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username, password }),
-    });
+    const attempt = ++authAttempt;
+    let r;
+    try {
+      r = await api("/api/login", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password }),
+      });
+    } catch (_) {
+      if (attempt === authAttempt) showAuthErr("Login request unavailable. Try again.");
+      return;
+    }
+    if (attempt !== authAttempt) return;
     if (!r.ok || !r.data || !r.data.token) {
       showAuthErr(r.status === 401 ? "Invalid username or password." : "Login failed (" + r.status + ").");
       return;
@@ -421,12 +449,22 @@
     showErr("");
     const t = $("token").value.trim();
     if (t) token = t;                 // memory only until verified + consented
-    const r = await api("/api/info");
-    if (!r.ok) {
+    const attempt = ++authAttempt;
+    let r;
+    try { r = await api("/api/info"); }
+    catch (_) { r = {ok:false,status:0}; }
+    if (attempt !== authAttempt) return;
+    if (!r.ok || !r.data || typeof r.data !== "object") {
+      info = null;
+      resetOperatorViews();
+      $("tab-frog").classList.add("hidden");
+      $("tab-agenda").classList.add("hidden");
+      $("agendaEntry").classList.add("hidden");
       setConnected(false);
-      showErr(r.status === 401 ? "Unauthorized — check the bearer token." : "Gateway error (" + r.status + ").");
+      showErr(r.status === 401 ? "Unauthorized — check the bearer token." : "Gateway unavailable (" + r.status + ").");
       return;
     }
+    resetOperatorViews();
     info = r.data;
     persistToken();                   // persist only a verified token, and only if remembered
     setConnected(true);
@@ -455,11 +493,13 @@
   }
 
   async function signout() {
-    if (token && !DEMO) {
-      try { await api("/api/logout", { method: "POST" }); } catch (e) {}
-    }
+    // A delayed login or connection handshake may not revive a signed-out UI.
+    authAttempt += 1;
+    // Start revocation with the old token, but clear local private views now,
+    // not after a potentially delayed network response.
+    const logout = token && !DEMO ? api("/api/logout", {method:"POST"}).catch(() => {}) : Promise.resolve();
     token = ""; info = null;
-    frogGeneration += 1; if (frogMount) { frogMount.unmount(); frogMount = null; }
+    resetOperatorViews();
     $("tab-frog").classList.add("hidden");
     $("frogStatus").textContent = "Connect to read private Frog tasks.";
     try { sessionStorage.removeItem(TKEY); } catch (e) {}
@@ -476,11 +516,11 @@
     $("sysState").textContent = "◌ checking services…"; $("sysState").style.color = "";
     $("tab-opencode").classList.add("hidden");
     $("tab-ollama").classList.add("hidden");
-    agendaRequest += 1; agendaData = null; selectedAgendaId = "";
     $("tab-agenda").classList.add("hidden");
     $("agendaEntry").classList.add("hidden");
     $("agendaBody").textContent = "Connect to read the private agenda.";
     selectTab("board");
+    await logout;
   }
 
   // --- helpers -------------------------------------------------------------
@@ -631,23 +671,66 @@
 
   // --- Private agenda: data-only, native scopes and editorial slices separated.
   let agendaData = null, selectedAgendaId = "", agendaRequest = 0;
+  let agendaMount = null, operatorModule = null;
+
+  // Static same-origin code, only when the authenticated gateway reports a
+  // complete, pinned bundle. Never fall back after an advertised bundle fails.
+  function sharedOperatorViews() {
+    if (!operatorModule) {
+      operatorModule = import("/ui/operator-views/operator-views.js").then(module => {
+        if (module.VERSION !== "ragbaz-operator-views.v1" ||
+            typeof module.mountDailyAgenda !== "function" ||
+            typeof module.mountFrogBoard !== "function") throw new Error("Unsupported operator views");
+        return module;
+      }).catch(error => { operatorModule = null; throw error; });
+    }
+    return operatorModule;
+  }
+  function resetOperatorViews() {
+    agendaRequest += 1;
+    agendaData = null; selectedAgendaId = "";
+    if (agendaMount) { agendaMount.unmount(); agendaMount = null; }
+    $("agendaBody").textContent = "Connect to read the private agenda.";
+    $("agendaCardStatus").textContent = "Git-week evidence, Frog roadmap and concept reminders.";
+    $("agendaRefresh").disabled = false;
+    frogGeneration += 1; frogMounting = null;
+    if (frogMount) { frogMount.unmount(); frogMount = null; }
+    $("frogStatus").textContent = "Connect to read private Frog tasks.";
+  }
   async function loadAgenda() {
     if (!info) return;
     const request = ++agendaRequest, connection = info;
+    const current = () => request === agendaRequest && info === connection;
     $("agendaRefresh").disabled = true;
     try {
-      const r = await api("/api/v1/daily-agenda");
-      if (request !== agendaRequest || info !== connection) return;
+      const r = await api("/api/v1/daily-agenda", {maxBytes:384*1024});
+      if (!current()) return;
       if (!r.ok || !r.data || r.data.schema !== "rebekah.daily-agenda.v1" || r.data.source !== "rebekah-gateway") throw new Error("Agenda request failed");
-      agendaData = r.data;
-      $("agendaCardStatus").textContent = agendaData.status === "ready" ? "Git/Frog observed " + agendaTime(agendaData.source_observed_at) : "Daily Agenda " + agendaData.status + ".";
-      renderAgenda();
-    } catch (e) {
-      if (request !== agendaRequest || info !== connection) return;
+      if (connection.operator_views === true) {
+        const module = await sharedOperatorViews();
+        if (!current()) return;
+        if (!agendaMount) {
+          const host = document.createElement("div");
+          $("agendaBody").replaceChildren(host);
+          agendaMount = module.mountDailyAgenda(host);
+        }
+        if (!agendaMount.update(r.data)) throw new Error("Agenda payload refused");
+        agendaData = null; selectedAgendaId = "";
+      } else {
+        // Compatibility path for existing images. Remove once the pinned bundle
+        // is actually vendored and the cross-host parity tests pass.
+        agendaData = r.data;
+        renderAgenda();
+      }
+      $("agendaCardStatus").textContent = r.data.status === "ready" ? "Git/Frog observed " + agendaTime(r.data.source_observed_at) : "Daily Agenda " + r.data.status + ".";
+    } catch (_) {
+      if (!current()) return;
+      agendaData = null;
       $("agendaCardStatus").textContent = "Latest edition unavailable; retry in the Daily Agenda tab.";
-      $("agendaBody").textContent = "Could not reload the agenda. Check the connection and try again.";
+      if (agendaMount) agendaMount.update(null);
+      else $("agendaBody").textContent = "Could not reload the agenda. Check the connection and try again.";
     } finally {
-      if (request === agendaRequest) $("agendaRefresh").disabled = false;
+      if (current()) $("agendaRefresh").disabled = false;
     }
   }
   function agendaTime(value) {
@@ -725,7 +808,7 @@
       task.appendChild(el("p", "status", t.scheduler_note));
       if ((t.steps || []).length) { task.appendChild(el("h4", null, "Suggested execution slices · editorial")); const steps = el("ol"); t.steps.forEach((s) => steps.appendChild(el("li", null, s))); task.appendChild(steps); }
       if ((t.dependencies || []).length) { task.appendChild(el("h4", null, "Recorded dependency edges")); const deps = el("ul"); t.dependencies.forEach((dep) => deps.appendChild(el("li", null, dep.relation + ": " + dep.id + " · " + dep.status))); task.appendChild(deps); }
-      task.appendChild(el("p", "status", "Native record: frog --json task info " + t.id)); tasks.appendChild(task);
+      task.appendChild(el("p", "status", /^[A-Za-z0-9][A-Za-z0-9._:-]{0,119}$/.test(t.id) ? "Native record: frog --json task info " + t.id : "Inspect this task ID in Frog directly.")); tasks.appendChild(task);
     });
     if (p.tasks_truncated) tasks.appendChild(el("p", "banner", "More than 40 related records: inspect Frog for the rest."));
     margin.appendChild(el("h4", null, "In the margin"));
@@ -740,12 +823,11 @@
   }
 
   // --- Board ---------------------------------------------------------------
-  // Dash's FrogBoard, vendored in ui/frog-board/ (PROVENANCE.json). It renders in a shadow
-  // root, validates the payload itself and is read-only; this page only supplies the
-  // authenticated read and the refresh cadence (the shared 8 s timer).
+  // One React bundle when installed; older images use the existing FrogBoard.
   let frogMount = null, frogMounting = null, frogGeneration = 0;
-  async function frogLoad() {
-    const response = await api("/api/v1/frog-kanban");
+  async function frogLoad(generation, connection) {
+    const response = await api("/api/v1/frog-kanban", {maxBytes:512*1024});
+    if (generation !== frogGeneration || info !== connection) throw new Error("Previous session");
     if (response.status === 401 || response.status === 403) throw new Error("Authorization lost. Sign in again to read private Frog tasks.");
     if (!response.ok) throw new Error("Frog unavailable (" + response.status + "). Task state is unknown.");
     const d = response.data;
@@ -758,13 +840,19 @@
     if (!info) return;
     if (frogMount) return frogMount.refresh();
     if (frogMounting) return frogMounting;
-    const generation = frogGeneration;
-    frogMounting = import("/ui/frog-board/frog-board.js").then(({ mountFrogBoard }) => {
-      if (generation !== frogGeneration || !info) return;
-      frogMount = mountFrogBoard($("frogBoard"), { load: frogLoad, intervalMs: 0, onError: reason => { $("frogStatus").textContent = reason; } });
-    }).catch(() => { $("frogStatus").textContent = "The Frog board could not be loaded from this gateway."; })
-      .finally(() => { frogMounting = null; });
-    return frogMounting;
+    const generation = frogGeneration, connection = info;
+    const current = () => generation === frogGeneration && info === connection;
+    const loading = connection.operator_views === true ? sharedOperatorViews() : import("/ui/frog-board/frog-board.js");
+    const pending = loading.then(({ mountFrogBoard }) => {
+      if (!current()) return;
+      frogMount = mountFrogBoard($("frogBoard"), {load: () => frogLoad(generation, connection), intervalMs:0, onError: reason => {
+        if (current()) $("frogStatus").textContent = reason;
+      }});
+    }).catch(() => {
+      if (current()) $("frogStatus").textContent = "The Frog board could not be loaded from this gateway.";
+    }).finally(() => { if (frogMounting === pending) frogMounting = null; });
+    frogMounting = pending;
+    return pending;
   }
   async function loadBoard() {
     if (!info || (info.expose && info.expose.indexOf("weftmark") < 0)) {
