@@ -43,7 +43,8 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: tabenius/Mouseion
-          ref: feat/oci-artifact-import-contract
+          # The contract branch merged as Mouseion#9 (2026-10-30) and was deleted.
+          ref: main
           token: ${{ secrets.READ_TOKEN }}
           path: consumers/Mouseion
           persist-credentials: false
