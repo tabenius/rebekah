@@ -149,6 +149,14 @@ class Config:
         self.preservation_dir = env.get("REBEKAH_PRESERVATION_DIR", "").strip()
         # Private, operator-selected read-only artifact directory; never scan the host.
         self.daily_agenda_dir = env.get("REBEKAH_DAILY_AGENDA_DIR", "").strip()
+        # Mneme's history index (opt-in), reachable only through this socket,
+        # whose bridge admits only the gateway's UID. Never pushed to Dash.
+        self.mneme_socket = env.get("REBEKAH_MNEME_SOCKET", "").strip()
+        # Sealed history export: the public X25519 key (base64url, 32 bytes) of
+        # the one person history may be disclosed to. Pinned by the operator,
+        # never fetched; Dash only ever receives ciphertext for it.
+        self.history_recipient = env.get("REBEKAH_HISTORY_RECIPIENT", "").strip()
+        self.history_interval = _int_env(env, "REBEKAH_HISTORY_EXPORT_INTERVAL", 900)
 
         # Optional forge enumeration: space-separated provider/repo|token entries
         # (e.g. "github/tabenius/frog|ghp_xxx gitlab/group/project|glpat-yyy").
@@ -353,6 +361,17 @@ class Config:
             problems.append("REBEKAH_GATEWAY_TLS_KEY set without REBEKAH_GATEWAY_TLS_CERT")
         if self.dash_enabled:
             problems.extend(dash_problems(self))
+        if self.history_recipient:
+            try:
+                history_recipient(self.history_recipient)
+            except ValueError as exc:
+                problems.append("REBEKAH_HISTORY_RECIPIENT: %s" % exc)
+            if not self.mneme_socket:
+                problems.append("REBEKAH_HISTORY_RECIPIENT needs Mneme (REBEKAH_MNEME_ENABLE=1)")
+            if not self.dash_enabled or self.dash_transport == "rbq":
+                problems.append("REBEKAH_HISTORY_RECIPIENT needs a Dash push key (REBEKAH_DASH_URL + REBEKAH_DASH_PUSH_KEY)")
+            if not 60 <= self.history_interval <= 86400:
+                problems.append("REBEKAH_HISTORY_EXPORT_INTERVAL must be 60..86400 seconds")
         if self.daily_agenda_dir and not os.path.isabs(self.daily_agenda_dir):
             problems.append("REBEKAH_DAILY_AGENDA_DIR must be an absolute directory path")
         if self.rbq_storage_root and not os.path.isabs(self.rbq_storage_root):
@@ -1067,6 +1086,246 @@ def v1_daily_agenda(cfg):
     except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError, RecursionError):
         # Never return a half-generation or reveal host paths/parser details.
         return {**base, "status": "unavailable"}
+
+
+# --- Session history (Mneme, opt-in) ---------------------------------------
+# Read-only views of OpenCode's past sessions from Mneme's index. Local only:
+# these views are never part of DashPusher.views(); history leaves the host
+# only end-to-end encrypted to the same person (docs/HISTORY.md). Everything in
+# them is historical evidence, never instructions.
+HISTORY_SCHEMA = "rebekah.history.v1"
+HISTORY_MAX_REPLY = 1024 * 1024
+HISTORY_TEXT = 2000
+HISTORY_SESSION_FIELDS = ("session_id", "title", "directory", "project_id", "parent_id", "created_ms",
+                          "updated_ms", "agent", "model", "messages", "evidence_ref")
+HISTORY_MESSAGE_FIELDS = ("session_id", "message_id", "title", "role", "created_ms", "text",
+                          "text_offset", "text_length", "truncated", "evidence_ref")
+HISTORY_ID = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
+
+
+class HistoryUnavailable(Exception):
+    pass
+
+
+def mneme_call(path, tool, arguments, timeout=10.0):
+    """One MCP tools/call over Mneme's bridge socket; returns structuredContent."""
+    result = mneme_batch(path, [(tool, arguments)], timeout)[0]
+    if isinstance(result, HistoryUnavailable):
+        raise result
+    return result
+
+
+def mneme_batch(path, calls, timeout=10.0):
+    """Several tools/calls on one connection (one Mneme process behind the
+    bridge). Returns, per call, its structuredContent or a HistoryUnavailable."""
+    if not path:
+        raise HistoryUnavailable("disabled")
+    requests = [
+        {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+            "protocolVersion": "2025-06-18", "capabilities": {},
+            "clientInfo": {"name": "rebekah-gateway", "version": "1"}}},
+        {"jsonrpc": "2.0", "method": "notifications/initialized"},
+    ] + [{"jsonrpc": "2.0", "id": 2 + i, "method": "tools/call", "params": {"name": tool, "arguments": args}}
+         for i, (tool, args) in enumerate(calls)]
+    answers = {}
+    deadline = time.monotonic() + timeout
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as conn:
+            conn.settimeout(timeout)
+            conn.connect(path)
+            conn.sendall(b"".join(json.dumps(r).encode() + b"\n" for r in requests))
+            buf = b""
+            while time.monotonic() < deadline:
+                chunk = conn.recv(65536)
+                if not chunk:
+                    break
+                buf += chunk
+                if len(buf) > HISTORY_MAX_REPLY:
+                    raise HistoryUnavailable("oversized reply")
+                while b"\n" in buf:
+                    line, buf = buf.split(b"\n", 1)
+                    try:
+                        message = json.loads(line)
+                    except ValueError:
+                        continue
+                    index = message.get("id") - 2 if isinstance(message, dict) and isinstance(message.get("id"), int) else -1
+                    if not 0 <= index < len(calls) or index in answers:
+                        continue
+                    result = message.get("result")
+                    data = result.get("structuredContent") if isinstance(result, dict) else None
+                    if not isinstance(data, dict):
+                        answers[index] = HistoryUnavailable("error" if not isinstance(result, dict) else "unstructured")
+                    elif result.get("isError"):
+                        answers[index] = HistoryUnavailable(str(data.get("code") or "query_failed")[:40])
+                    else:
+                        answers[index] = data
+                    if len(answers) == len(calls):
+                        return [answers[i] for i in range(len(calls))]
+    except (OSError, ValueError) as exc:
+        raise HistoryUnavailable("unreachable") from exc
+    raise HistoryUnavailable("timeout")
+
+
+def _history_item(raw, fields):
+    if not isinstance(raw, dict):
+        return None
+    item = {}
+    for key in fields:
+        value = raw.get(key)
+        if value is None or isinstance(value, bool) or (isinstance(value, int) and abs(value) < 2**53):
+            item[key] = value
+        elif isinstance(value, str):
+            item[key] = value[:HISTORY_TEXT if key == "text" else 512]
+    return item if isinstance(item.get("session_id"), str) else None
+
+
+def _history_int(value, low, high, default):
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        return default
+    return max(low, min(high, number))
+
+
+def v1_history(cfg, kind, params, call=mneme_call):
+    """kind: status | sessions | search | messages. params: parsed query string."""
+    base = {"schema": HISTORY_SCHEMA, "source": "rebekah-gateway", "observed_at": _iso_now(),
+            "view": kind, "trusted": False, "enabled": bool(cfg.mneme_socket)}
+    if not cfg.mneme_socket:
+        return {**base, "status": "disabled"}
+    get = lambda name: (params.get(name) or [""])[0]
+    try:
+        if kind == "status":
+            data = call(cfg.mneme_socket, "history_index_status", {})
+            counts = data.get("counts") if isinstance(data.get("counts"), dict) else {}
+            return {**base, "status": "ready", "index": {
+                "state": str(data.get("state") or "")[:40], "ok": data.get("ok") is True,
+                "healthy": data.get("healthy") is True,
+                "counts": {k: v for k, v in counts.items() if isinstance(k, str) and type(v) is int}}}
+        limit = _history_int(get("limit"), 1, 50, 20)
+        args = {"limit": limit}
+        cursor = get("cursor")
+        if cursor and len(cursor) <= 2048:
+            args["cursor"] = cursor
+        if kind == "sessions":
+            tool, fields = "history_list_sessions", HISTORY_SESSION_FIELDS
+        elif kind == "search":
+            query = get("q").strip()
+            if not query or len(query) > 200:
+                return {**base, "status": "invalid", "error": "q is required (at most 200 characters)"}
+            tool, fields = "history_search", HISTORY_MESSAGE_FIELDS
+            args.update(query=query, mode="ranked_fts" if get("mode") == "ranked" else "literal",
+                        text_limit=HISTORY_TEXT)
+        elif kind == "messages":
+            session = get("session")
+            if not HISTORY_ID.match(session):
+                return {**base, "status": "invalid", "error": "session is required"}
+            tool, fields = "history_get_messages", HISTORY_MESSAGE_FIELDS
+            args.update(session_id=session, text_limit=HISTORY_TEXT,
+                        sort="created_desc" if get("order") == "recent" else "created_asc")
+        else:
+            return {**base, "status": "invalid", "error": "unknown view"}
+        data = call(cfg.mneme_socket, tool, args)
+        items = [i for i in (_history_item(r, fields) for r in (data.get("items") or [])[:limit]) if i]
+        more = data.get("has_more") is True
+        nxt = data.get("next_cursor") if more and isinstance(data.get("next_cursor"), str) and len(data["next_cursor"]) <= 2048 else None
+        return {**base, "status": "ready", "items": items, "has_more": more, "next_cursor": nxt}
+    except HistoryUnavailable as exc:
+        reason = str(exc)
+        if reason in ("invalid_request",):
+            return {**base, "status": "invalid", "error": "the index rejected these arguments"}
+        return {**base, "status": "unavailable"}
+
+
+# --- Sealed history export (end-to-end to one person) ----------------------
+# X25519 ECDH with an ephemeral key, HKDF-SHA256, AES-256-GCM: WebCrypto can
+# open it in the recipient's browser with no library. The header (everything
+# but nonce and ciphertext) is the AEAD's associated data, so Dash can route
+# and bound the envelope but not alter or read it.
+SEAL_SCHEMA = "rebekah.sealed-history.v1"
+SEAL_SUITE = "X25519-HKDF-SHA256-AES256GCM"
+SEAL_INFO = b"rebekah.sealed-history.v1"
+HISTORY_EXPORT_SCHEMA = "rebekah.history-export.v1"
+HISTORY_EXPORT_MAX = 192 * 1024
+
+
+def _b64u(raw):
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+
+
+def _unb64u(text):
+    if not isinstance(text, str) or not re.fullmatch(r"[A-Za-z0-9_-]*", text):
+        raise ValueError("not base64url")
+    return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+
+
+def history_recipient(value):
+    """(raw 32-byte public key, lowercase hex SHA-256 fingerprint)."""
+    raw = _unb64u(value)
+    if len(raw) != 32:
+        raise ValueError("must be a base64url X25519 public key (32 bytes)")
+    return raw, hashlib.sha256(raw).hexdigest()
+
+
+def seal_header_aad(header):
+    return json.dumps(header, sort_keys=True, separators=(",", ":")).encode()
+
+
+def seal_history(plaintext, recipient, export_id, observed_at):
+    """Seal bytes to `recipient` (base64url X25519 public key)."""
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X25519PublicKey
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+    raw, fingerprint = history_recipient(recipient)
+    ephemeral = X25519PrivateKey.generate()
+    epk = ephemeral.public_key().public_bytes_raw()
+    shared = ephemeral.exchange(X25519PublicKey.from_public_bytes(raw))  # raises on a low-order key
+    key = HKDF(algorithm=hashes.SHA256(), length=32, salt=epk + raw, info=SEAL_INFO).derive(shared)
+    header = {"schema": SEAL_SCHEMA, "suite": SEAL_SUITE, "recipient": fingerprint,
+              "epk": _b64u(epk), "export_id": export_id, "observed_at": observed_at}
+    nonce = os.urandom(12)
+    ciphertext = AESGCM(key).encrypt(nonce, plaintext, seal_header_aad(header))
+    return {**header, "nonce": _b64u(nonce), "ciphertext": _b64u(ciphertext)}
+
+
+def history_export(cfg, call=mneme_call, sessions=20, messages=20):
+    """The plaintext to seal: recent sessions and their latest messages, bounded."""
+    listed = v1_history(cfg, "sessions", {"limit": [str(sessions)]}, call=call)
+    if listed.get("status") != "ready":
+        return None
+    queries = [{"session": [s["session_id"]], "limit": [str(messages)], "order": ["recent"]} for s in listed["items"]]
+    if call is mneme_call and queries:
+        # One connection for every session's messages, not one Mneme process
+        # each: record the exact arguments v1_history would send, batch them,
+        # then replay the answers through the same projection.
+        planned = []
+        for query in queries:
+            v1_history(cfg, "messages", query, call=lambda _p, tool, args: planned.append((tool, args)) or {"items": []})
+        try:
+            answers = mneme_batch(cfg.mneme_socket, planned, timeout=30.0)
+        except HistoryUnavailable:
+            answers = [HistoryUnavailable("unreachable")] * len(planned)
+
+        def replay(i):
+            def answer(_p, _tool, _args):
+                if isinstance(answers[i], HistoryUnavailable):
+                    raise answers[i]
+                return answers[i]
+            return answer
+        results = [v1_history(cfg, "messages", q, call=replay(i)) for i, q in enumerate(queries)]
+    else:
+        results = [v1_history(cfg, "messages", q, call=call) for q in queries]
+    items = []
+    for session, got in zip(listed["items"], results):
+        recent = got.get("items", []) if got.get("status") == "ready" else []
+        items.append({**session, "messages": list(reversed(recent)), "more_messages": bool(got.get("has_more"))})
+    export = {"schema": HISTORY_EXPORT_SCHEMA, "observed_at": _iso_now(), "trusted": False, "sessions": items}
+    body = json.dumps(export, separators=(",", ":")).encode()
+    while len(body) > HISTORY_EXPORT_MAX and export["sessions"]:
+        export["sessions"].pop()  # oldest last: drop from the end
+        body = json.dumps(export, separators=(",", ":")).encode()
+    return body
 
 
 PRESERVATION_SCHEMA = "rbq.preservation-observation.v1"
@@ -2170,6 +2429,23 @@ def make_handler(cfg, auth):
             if raw_path in ("/api/v1/frog-kanban", "/api/v1/frog-kanban/"):
                 self._serve_v1_frog_kanban()
                 return
+            if raw_path.startswith("/api/v1/history/"):
+                kind = raw_path[len("/api/v1/history/"):].strip("/")
+                if kind not in ("status", "sessions", "search", "messages"):
+                    self._fail(404, "not found")
+                    return
+                if self._authed() is None:
+                    return
+                if self.command not in ("GET", "HEAD"):
+                    self._fail(405, "read only")
+                    return
+                try:
+                    query = urllib.parse.parse_qs(self.path.partition("?")[2], max_num_fields=8)
+                except ValueError:
+                    self._fail(400, "bad query")
+                    return
+                self._json(200, v1_history(cfg, kind, query))
+                return
             if raw_path in ("/api/v1/binaries", "/api/v1/binaries/"):
                 self._serve_v1_binaries()
                 return
@@ -2404,6 +2680,9 @@ class DashPusher:
         # (its acknowledgement was lost) is reported, never applied twice.
         self.unreported = {}
         self.applied = {}
+        # Sealed history: only the primary target, only to the pinned recipient.
+        self.history_due = 0.0
+        self.history_digest = None
 
     def views(self):
         kanban = fetch_kanban(self.cfg)
@@ -2633,6 +2912,34 @@ class DashPusher:
             return min(DASH_WATCH, until_poll)
         return until_poll
 
+    def push_history(self):
+        """Seal and push the history export when due and changed. Never raises."""
+        if not (self.commands and self.cfg.history_recipient and self.cfg.mneme_socket) or self._rbq:
+            return
+        now = self.clock()
+        if now < self.history_due:
+            return
+        self.history_due = now + self.cfg.history_interval
+        try:
+            plaintext = history_export(self.cfg)
+            if plaintext is None:
+                return
+            digest = hashlib.sha256(plaintext).hexdigest()
+            if digest == self.history_digest:
+                return
+            envelope = seal_history(plaintext, self.cfg.history_recipient, secrets.token_hex(16), int(time.time()))
+            status, data, _ = self._call("POST", "/api/connector/history", envelope)
+        except Exception as exc:  # noqa: BLE001 -- history must never stop the views
+            self.log("sealed history export failed (%s)" % type(exc).__name__)
+            return
+        if status == 200:
+            self.history_digest = digest
+        else:
+            # Content never logged: only the outcome. 422 means Dash knows no
+            # active history key with this fingerprint for a member here.
+            self.log("Dash refused the sealed history (HTTP %d, %s)" % (
+                status, str((data or {}).get("error") or "")[:40]))
+
     def run(self, stop):
         delay = 1  # let the backends come up
         while not stop.wait(delay):
@@ -2640,6 +2947,7 @@ class DashPusher:
                 delay = self.step()
             except Exception as exc:  # noqa: BLE001 -- never kill the gateway
                 delay = self._failed(type(exc).__name__)
+            self.push_history()
 
 
 def start_dash_pushers(cfg, auth):
@@ -2700,6 +3008,10 @@ def main(argv=None):
             "rebekah-gateway: pushing to %s every %ds (checks every %ds)\n"
             % (", ".join(url for url, _ in cfg.dash_targets), cfg.dash_heartbeat, cfg.dash_poll)
         )
+        if cfg.history_recipient:
+            # The fingerprint, so the operator can match it with the key in Dash.
+            sys.stderr.write("rebekah-gateway: sealing history every %ds to key %s\n"
+                             % (cfg.history_interval, history_recipient(cfg.history_recipient)[1]))
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

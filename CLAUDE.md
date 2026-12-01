@@ -78,6 +78,12 @@ its bridge, which runs only with `REBEKAH_EPHOR_ENABLE=1`.
   follow); System is four-state service health (`/api/v1/system`); Advanced is
   the authenticated API console.
 - `nix/packages/{weftmark,sylvae}.nix` — Python package builds from pinned src.
+- `nix/packages/mneme.nix` — Mneme (Rust, pinned public `mneme-src`), the opt-in
+  session-history index (`REBEKAH_MNEME_ENABLE=1`, `start_mneme` in the
+  entrypoint). The gateway serves `GET /api/v1/history/{status,sessions,search,messages}`
+  (`v1_history`) from it through `rebekah-mcp-bridge`; see `docs/HISTORY.md`.
+- `tests/gateway-history.py` — those views against a fake Mneme MCP socket
+  (bounded projection, validation, auth, never in the Dash push).
 - `deploy/podman/` — rootless Podman deployment: `rebekah-run` (the
   least-privilege run, Podman secrets as container-only env, pinned digest),
   a systemd user unit, and setup notes (workspace ACLs for UIDs 10002/10004).
@@ -139,6 +145,7 @@ distinct UID/GID and no ambient privileges. All ports are loopback-only.
 | ephor (opt-in) | 10006:10006 | 9800 | `/var/lib/rebekah/ephor` | `/health` |
 | MCP gate (opt-in, agent-proxy) | 10007:10007 | 9101/9103 (MCP), 9102/9104 (reviewer) | `/var/lib/rebekah/agent-proxy` | `/mcp` answers 401 |
 | gateway  | 10005:10005   | 8080   | `/var/lib/rebekah/gateway` (`0700`) | `/healthz` |
+| mneme (opt-in) | 10008:10008 | none (Unix socket `/run/rebekah/mneme/mcp.sock`, gateway only) | `/var/lib/rebekah/mneme` | socket present |
 
 The four core services bind loopback only. The **gateway** is the exception by
 design: it is the one process meant to face the LAN / a GUI / a HITL guest, and
@@ -244,7 +251,8 @@ them in any change:
     processes listed beside it (OpenCode's password to OpenCode and the gateway;
     the gateway token, admin password and Dash push key to the gateway; the
     Ephor oversight token to Ephor and the gateway; the WeftMark write token to
-    the gateway, and to WeftMark as a 0400 file it owns). An exported secret
+    the gateway, and to WeftMark as a 0400 file it owns; OpenCode's password
+    also to Mneme, opt-in, as a 0400 file it owns). An exported secret
     would reach every service, OpenCode's agents included. Never `export` a
     secret; add new ones to `private_env`. Guarded by `tests/smoke.sh` (OpenCode's
     environment holds none of the others' credentials).
@@ -276,6 +284,18 @@ them in any change:
     `tests/smoke.sh` with `REBEKAH_SMOKE_EPHOR=1` (a held call, the bridge
     refusing OpenCode, the proxy's environment unreadable to OpenCode) and
     `tests/mcp-bridge.sh`.
+
+14. **Session history stays local unless sealed to its owner.** Mneme
+    (opt-in) indexes OpenCode as UID 10008 with OpenCode's password as a 0400
+    file it alone owns, and nothing else. Its index is reachable only by the
+    gateway's UID, through `rebekah-mcp-bridge`; OpenCode's agents cannot
+    query it. The gateway serves bounded, read-only `rebekah.history.v1`
+    views and never adds history to the Dash push. History leaves the host only
+    sealed (`seal_history`, `rebekah.sealed-history.v1`) to the one pinned
+    `REBEKAH_HISTORY_RECIPIENT` key, never in plaintext, never to mirrors
+    (`docs/HISTORY.md`). Guarded
+    by `tests/gateway-history.py` and `tests/smoke.sh` with
+    `REBEKAH_SMOKE_MNEME=1`.
 
 ## Conventions
 
