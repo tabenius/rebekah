@@ -673,7 +673,7 @@
   // --- Private agenda: data-only, native scopes and editorial slices separated.
   let agendaData = null, selectedAgendaId = "", agendaRequest = 0;
   let agendaMount = null, operatorModule = null;
-  let runtimeMount = null, servicesRequest = 0;
+  let runtimeMount = null, preservationMount = null, servicesRequest = 0;
 
   // Static same-origin code, only when the authenticated gateway reports a
   // complete, pinned bundle. Never fall back after an advertised bundle fails.
@@ -691,6 +691,7 @@
   function resetRuntimeInventory() {
     servicesRequest += 1;
     if (runtimeMount) { runtimeMount.unmount(); runtimeMount = null; }
+    if (preservationMount) { preservationMount.unmount(); preservationMount = null; }
     $("tiles").textContent = "";
     $("sysState").textContent = "◌ checking services…"; $("sysState").style.color = "";
   }
@@ -1199,6 +1200,32 @@
         host.textContent = "Shared runtime view unavailable; local diagnostics below.";
       }
     } else host.textContent = "Detailed host diagnostics below.";
+    if (!current()) return;
+    const preservationTile = el("div", "tile optional");
+    preservationTile.style.gridColumn = "1 / -1";
+    preservationTile.appendChild(el("div", "name", "Preservation / RebSync"));
+    const preservationHost = el("div");
+    preservationHost.id = "preservationInventory";
+    preservationTile.appendChild(preservationHost);
+    tiles.appendChild(preservationTile);
+    preservationHost.textContent = sys.data.preservation === undefined
+      ? "No preservation observation shared. State unknown."
+      : "Shared preservation renderer unavailable; inspect the native report. Remote state unknown.";
+    if (connection.operator_views === true) {
+      try {
+        const module = await sharedOperatorViews();
+        if (!current()) return;
+        if (typeof module.mountPreservationInventory === "function") {
+          preservationHost.textContent = "";
+          preservationMount = module.mountPreservationInventory(preservationHost);
+          preservationMount.update(sys.data.preservation);
+        }
+      } catch (_) {
+        if (!current()) return;
+        if (preservationMount) { preservationMount.unmount(); preservationMount = null; }
+        preservationHost.textContent = "Shared preservation renderer unavailable; state unknown.";
+      }
+    }
     if (!current()) return;
     if (!backends.length) {
       tiles.appendChild(el("div", "empty", "No backends exposed."));
