@@ -42,11 +42,19 @@ try {
  assert.equal(moduleRequests.length,1)
  await page.locator('#tab-services').click()
  const hasRuntime=await page.evaluate(async()=>typeof (await import('/ui/operator-views/operator-views.js')).mountRuntimeInventory==='function')
- if(!real)assert.equal(hasRuntime,true)
+ if(!real || process.env.OPERATOR_EXPECT_INVENTORIES==='1')assert.equal(hasRuntime,true)
  if(hasRuntime){
    await page.waitForFunction(()=>document.querySelector('#runtimeInventory')?.shadowRoot?.textContent.includes('running'))
  }else{
    await page.getByText('Detailed host diagnostics below (older operator bundle).',{exact:true}).waitFor()
+ }
+ const hasPreservation=await page.evaluate(async()=>typeof (await import('/ui/operator-views/operator-views.js')).mountPreservationInventory==='function')
+ if(!real || process.env.OPERATOR_EXPECT_INVENTORIES==='1')assert.equal(hasPreservation,true)
+ if(hasPreservation){
+   await page.waitForFunction(()=>document.querySelector('#preservationInventory')?.shadowRoot?.textContent.includes('Missing local chunks'))
+   if(real)await page.waitForFunction(()=>document.querySelector('#preservationInventory')?.shadowRoot?.textContent.includes('Mirror configured · remote state unknown'))
+ }else{
+   await page.getByText('Shared preservation renderer unavailable; inspect the native report. Remote state unknown.',{exact:true}).waitFor()
  }
  await page.locator('#tiles details summary').click()
  await page.getByText('Private synthetic host diagnostics',{exact:true}).waitFor()
@@ -82,6 +90,7 @@ try {
  assert.equal(await page.locator('#agendaBody').innerText(),'Connect to read the private agenda.')
  assert.equal(await page.locator('#tiles').innerText(),'')
  assert.equal(await page.locator('#runtimeInventory').count(),0)
+ assert.equal(await page.locator('#preservationInventory').count(),0)
  await connect()
  if(!real)assert.equal(await page.evaluate(()=>window.__operatorModuleLoads),1)
  // Simulate a reconnect already in flight at signout. Its stale info response

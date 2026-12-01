@@ -44,6 +44,16 @@ export function mountRuntimeInventory(host) {
     return !!raw;
   },unmount(){active=false;shadow.replaceChildren();}};
 }
+export function mountPreservationInventory(host) {
+  const shadow=host.shadowRoot||host.attachShadow({mode:'open'});
+  let active=true;
+  return {update(raw) {
+    if(!active)return false;
+    shadow.textContent=raw?.layers?.[0]?.state==='incomplete'
+      ? 'Missing local chunks' : 'No preservation observation shared. State unknown.';
+    return !!raw;
+  },unmount(){active=false;shadow.replaceChildren();}};
+}
 export function mountFrogBoard(host,options) {
   const shadow=host.shadowRoot||host.attachShadow({mode:'open'});
   let active=true;
@@ -93,6 +103,14 @@ SYSTEM={"schema":"rebekah.system.v1","source":"rebekah-gateway","observed_at":NO
                                              "state":"running-but-not-enabled",
                                              "health":{"status":"auth-required","quality":"http-status-only"}}},
                    "summary":["Private synthetic host diagnostics"]},
+        "preservation":{"schema":"rbq.preservation-observation.v1","status":"stale","observed_at":NOW,
+                        "layers":[{"layer":name,"state":"incomplete" if name=="mneme" else "empty",
+                                   "mirror_configured":name=="mneme",
+                                   "stats":{"snapshots":1 if name=="mneme" else 0,
+                                            "logical_bytes":1024 if name=="mneme" else 0,"stored_bytes":0,
+                                            "missing_chunks":1 if name=="mneme" else 0,
+                                            "missing_bytes":1024 if name=="mneme" else 0,"orphan_bytes":0}}
+                                  for name in gw.PRESERVATION_LAYERS]},
         "workflows":{},"urls":{}}
 
 class OperatorHost(unittest.TestCase):
@@ -131,7 +149,8 @@ class OperatorHost(unittest.TestCase):
                 threading.Thread(target=server.serve_forever,daemon=True).start()
                 try:
                     env=dict(os.environ,GATEWAY=f"http://127.0.0.1:{server.server_port}",
-                        OPERATOR_REAL="1" if real else "0")
+                        OPERATOR_REAL="1" if real else "0",
+                        OPERATOR_EXPECT_INVENTORIES="1" if pin["commit"]=="071c2dfd6094d0884dc9aa8150918258fa8226fd" else "0")
                     result=subprocess.run(["node",str(ROOT/"tests/operator-views-host.mjs")],
                         env=env,capture_output=True,text=True,timeout=100)
                     self.assertEqual(result.returncode,0,result.stdout[-2000:]+result.stderr[-3000:])

@@ -21,3 +21,9 @@ empty. Freshness uses the producer timestamp (300 seconds); future timestamps
 are clock-skew. All six layer names, states and counters are checked and only
 the fixed projection is returned. Presence is local chunk accounting, not
 digest verification, remote synchronization or recovery evidence.
+
+The System panel can mount the shared preservation renderer from a verified
+operator bundle and clears it on refresh, reconnect and logout. Older bundles
+show a conservative fallback. See [OPERATOR-VIEWS.md](OPERATOR-VIEWS.md) for
+the verified artifact import and real-browser gate. Native atomic report
+publication is proposed in RebSync #49; no scheduler is enabled by this change.
