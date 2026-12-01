@@ -93,6 +93,12 @@ SYSTEM={"schema":"rebekah.system.v1","source":"rebekah-gateway","observed_at":NO
                                              "state":"running-but-not-enabled",
                                              "health":{"status":"auth-required","quality":"http-status-only"}}},
                    "summary":["Private synthetic host diagnostics"]},
+        "preservation":{"schema":gw.PRESERVATION_SCHEMA,"status":"stale","observed_at":NOW,
+            "layers":[{"layer":name,"state":"incomplete" if name=="git" else "empty",
+                       "mirror_configured":name=="git",
+                       "stats":{key:1 if name=="git" and key in ("missing_chunks","missing_bytes","snapshots") else 0
+                                for key in gw.PRESERVATION_COUNTS}}
+                      for name in gw.PRESERVATION_LAYERS]},
         "workflows":{},"urls":{}}
 
 class OperatorHost(unittest.TestCase):
