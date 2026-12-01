@@ -19,7 +19,7 @@ assert.equal(exhibits.length, 1, 'single remote OCI manifest expected');
 assert.equal(preview.artifacts[0].digest, expectedDigest);
 assert.equal(exhibits[0].manifestDigest, expectedDigest);
 for (const [action, enabled] of Object.entries(preview.actions)) {
-  assert.equal(enabled, false, 'remote OCI preview must not authorize ' + action);
+  assert.equal(enabled, action === 'inspectMetadata', 'unexpected remote OCI preview capability: ' + action);
 }
 assert.equal(exhibits[0].exhibition, 'not-authorized');
 console.log('Remote registry -> verified layout -> Rebekah -> Pieces + Mouseion: passed (read-only)');
