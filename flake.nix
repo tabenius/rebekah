@@ -19,7 +19,7 @@
     };
     # Mneme, the local session-history index (opt-in: REBEKAH_MNEME_ENABLE=1).
     mneme-src = {
-      url = "github:tabenius/mneme/135e8e6e0a0baa9bf47cec0168d03c02c8ecac58";
+      url = "github:tabenius/mneme/21f5c99b4304444d1aee1a4178b9e0349be82dd5";
       flake = false;
     };
     rbq-src = {

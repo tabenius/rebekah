@@ -1109,6 +1109,15 @@ class HistoryUnavailable(Exception):
 
 def mneme_call(path, tool, arguments, timeout=10.0):
     """One MCP tools/call over Mneme's bridge socket; returns structuredContent."""
+    result = mneme_batch(path, [(tool, arguments)], timeout)[0]
+    if isinstance(result, HistoryUnavailable):
+        raise result
+    return result
+
+
+def mneme_batch(path, calls, timeout=10.0):
+    """Several tools/calls on one connection (one Mneme process behind the
+    bridge). Returns, per call, its structuredContent or a HistoryUnavailable."""
     if not path:
         raise HistoryUnavailable("disabled")
     requests = [
@@ -1116,8 +1125,9 @@ def mneme_call(path, tool, arguments, timeout=10.0):
             "protocolVersion": "2025-06-18", "capabilities": {},
             "clientInfo": {"name": "rebekah-gateway", "version": "1"}}},
         {"jsonrpc": "2.0", "method": "notifications/initialized"},
-        {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": tool, "arguments": arguments}},
-    ]
+    ] + [{"jsonrpc": "2.0", "id": 2 + i, "method": "tools/call", "params": {"name": tool, "arguments": args}}
+         for i, (tool, args) in enumerate(calls)]
+    answers = {}
     deadline = time.monotonic() + timeout
     try:
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as conn:
@@ -1138,17 +1148,19 @@ def mneme_call(path, tool, arguments, timeout=10.0):
                         message = json.loads(line)
                     except ValueError:
                         continue
-                    if not isinstance(message, dict) or message.get("id") != 2:
+                    index = message.get("id") - 2 if isinstance(message, dict) and isinstance(message.get("id"), int) else -1
+                    if not 0 <= index < len(calls) or index in answers:
                         continue
                     result = message.get("result")
-                    if not isinstance(result, dict):
-                        raise HistoryUnavailable("error")
-                    data = result.get("structuredContent")
+                    data = result.get("structuredContent") if isinstance(result, dict) else None
                     if not isinstance(data, dict):
-                        raise HistoryUnavailable("unstructured")
-                    if result.get("isError"):
-                        raise HistoryUnavailable(str(data.get("code") or "query_failed")[:40])
-                    return data
+                        answers[index] = HistoryUnavailable("error" if not isinstance(result, dict) else "unstructured")
+                    elif result.get("isError"):
+                        answers[index] = HistoryUnavailable(str(data.get("code") or "query_failed")[:40])
+                    else:
+                        answers[index] = data
+                    if len(answers) == len(calls):
+                        return [answers[i] for i in range(len(calls))]
     except (OSError, ValueError) as exc:
         raise HistoryUnavailable("unreachable") from exc
     raise HistoryUnavailable("timeout")
@@ -1282,10 +1294,30 @@ def history_export(cfg, call=mneme_call, sessions=20, messages=20):
     listed = v1_history(cfg, "sessions", {"limit": [str(sessions)]}, call=call)
     if listed.get("status") != "ready":
         return None
+    queries = [{"session": [s["session_id"]], "limit": [str(messages)], "order": ["recent"]} for s in listed["items"]]
+    if call is mneme_call and queries:
+        # One connection for every session's messages, not one Mneme process
+        # each: record the exact arguments v1_history would send, batch them,
+        # then replay the answers through the same projection.
+        planned = []
+        for query in queries:
+            v1_history(cfg, "messages", query, call=lambda _p, tool, args: planned.append((tool, args)) or {"items": []})
+        try:
+            answers = mneme_batch(cfg.mneme_socket, planned, timeout=30.0)
+        except HistoryUnavailable:
+            answers = [HistoryUnavailable("unreachable")] * len(planned)
+
+        def replay(i):
+            def answer(_p, _tool, _args):
+                if isinstance(answers[i], HistoryUnavailable):
+                    raise answers[i]
+                return answers[i]
+            return answer
+        results = [v1_history(cfg, "messages", q, call=replay(i)) for i, q in enumerate(queries)]
+    else:
+        results = [v1_history(cfg, "messages", q, call=call) for q in queries]
     items = []
-    for session in listed["items"]:
-        got = v1_history(cfg, "messages", {"session": [session["session_id"]], "limit": [str(messages)],
-                                           "order": ["recent"]}, call=call)
+    for session, got in zip(listed["items"], results):
         recent = got.get("items", []) if got.get("status") == "ready" else []
         items.append({**session, "messages": list(reversed(recent)), "more_messages": bool(got.get("has_more"))})
     export = {"schema": HISTORY_EXPORT_SCHEMA, "observed_at": _iso_now(), "trusted": False, "sessions": items}

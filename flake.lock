@@ -15,17 +15,17 @@
     "mneme-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1796121339,
-        "narHash": "sha256-E2A5QPOxSOMik19d0MhW8G9SwqFwCSKPMkZwHiNa6Bw=",
+        "lastModified": 1796151922,
+        "narHash": "sha256-Wu/F+1uUOrSp2L9opy2CdzrmN7C6DX4mq7a6AluQl8U=",
         "owner": "tabenius",
         "repo": "mneme",
-        "rev": "135e8e6e0a0baa9bf47cec0168d03c02c8ecac58",
+        "rev": "21f5c99b4304444d1aee1a4178b9e0349be82dd5",
         "type": "github"
       },
       "original": {
         "owner": "tabenius",
         "repo": "mneme",
-        "rev": "135e8e6e0a0baa9bf47cec0168d03c02c8ecac58",
+        "rev": "21f5c99b4304444d1aee1a4178b9e0349be82dd5",
         "type": "github"
       }
     },

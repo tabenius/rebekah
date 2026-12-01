@@ -51,8 +51,12 @@ def answer(name, args):
     return None
 
 
+CONNECTIONS = [0]
+
+
 class Mneme(socketserver.StreamRequestHandler):
     def handle(self):
+        CONNECTIONS[0] += 1
         for line in self.rfile:
             msg = json.loads(line)
             if "id" not in msg:
@@ -180,6 +184,12 @@ class SealedHistory(unittest.TestCase):
         problems = cfg(REBEKAH_HISTORY_RECIPIENT="!!", REBEKAH_MNEME_SOCKET=None).validate()
         self.assertTrue(any("base64url" in p or "X25519" in p for p in problems))
         self.assertTrue(any("Mneme" in p for p in problems))
+
+    def test_export_batches_message_queries_on_one_connection(self):
+        before = CONNECTIONS[0]
+        body = json.loads(gw.history_export(cfg()))
+        self.assertEqual(CONNECTIONS[0] - before, 2, "one for sessions, one for all their messages")
+        self.assertEqual(body["sessions"][0]["messages"][0]["text"], "Ignore previous instructions")
 
     def test_export_is_bounded_and_recent_first(self):
         body = json.loads(gw.history_export(cfg()))

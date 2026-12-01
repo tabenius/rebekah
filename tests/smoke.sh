@@ -352,6 +352,8 @@ for _ in $(seq 1 90); do
           case "$(tr "\0" " " < "$p/cmdline" 2>/dev/null)" in
             "mneme collect"*|*"mcp-bridge.py serve /run/rebekah/mneme/"*)
               seen=$((seen + 1))
+              # The gateway only reads: Mneme is never started with --admin.
+              case "$(tr "\0" " " < "$p/cmdline")" in *"--admin"*) echo leak ;; esac
               grep -qaE "REBEKAH_GATEWAY_TOKEN|REBEKAH_ADMIN_PASSWORD|REBEKAH_DASH_PUSH_KEY|OPENCODE_SERVER_PASSWORD" "$p/environ" && echo leak ;;
           esac
         done
