@@ -53,7 +53,8 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: tabenius/pieces.ragbaz
-          ref: feat/oci-inspection-consumer
+          ref: 9dc710d2f9ded7408556fd8dd5e91d0437bf4c82
+          # Pieces #32 reconciled candidate; switch to reviewed main merge SHA after CI.
           token: ${{ secrets.READ_TOKEN }}
           path: consumers/pieces.ragbaz
           persist-credentials: false
