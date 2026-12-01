@@ -107,6 +107,7 @@ class OperatorHost(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             ui=Path(temp)
             shutil.copyfile(ROOT/"nix/ui/index.html",ui/"index.html")
+            shutil.copytree(ROOT/"nix/ui/fleet-widget",ui/"fleet-widget")
             assets=ui/"operator-views"; assets.mkdir()
             pin=json.loads((ROOT/"nix/ui/operator-views/PIN.json").read_text())
             if real:
