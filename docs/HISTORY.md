@@ -46,24 +46,35 @@ None of these views is part of `DashPusher.views()`, and
 `tests/gateway-history.py` checks that.
 
 History may leave the host only **end-to-end encrypted to the same person**.
-It is fully disclosed to them and readable by no service on the way: not Dash,
-not R2, and not the gateway after it has sealed the data. The planned shape is
-below. It is not implemented yet.
+It is fully disclosed to them and readable by no service on the way: not
+Dash, not R2, and not the gateway once it has sealed the data.
 
-1. **Key.** The person creates an X25519 key pair in their browser. The private
-   key stays in that browser, either wrapped by a passkey-derived key (WebAuthn
-   PRF) or exported by them. Dash stores only the public key and its
-   fingerprint.
-2. **Pairing.** The person pairs the instance with that public key through the
-   console. This is never automatic, and the gateway pins the fingerprint.
-3. **Sealing.** The gateway seals a history export to the pinned key with HPKE
-   (X25519, HKDF-SHA256, ChaCha20-Poly1305). The export is the same bounded
-   projections as above. The associated data binds the instance id, the export
-   id and `observed_at`.
-4. **Transport.** Dash relays and stores only ciphertext plus non-content
-   metadata: sizes, times and the key fingerprint. It cannot render the
-   history, and neither its MCP tools nor its staff can read it.
-5. **Reading.** Only the person's browser decrypts, and it renders the result
-   as untrusted text.
+1. **Key.** The person makes an X25519 key on Dash (**Keys & access →
+   Session history keys**). The private key stays in their browser, as a
+   non-extractable WebCrypto key, and Dash stores only the public key.
+2. **Pinning.** The operator pins that key explicitly with
+   `REBEKAH_HISTORY_RECIPIENT=<base64url public key>`. Nothing fetches it. At
+   start the gateway logs the key's SHA-256 fingerprint, so it can be compared
+   with Dash. The gateway refuses to start if the key is invalid, if Mneme is
+   off, or if no Dash push key is set.
+3. **Sealing.** Every `REBEKAH_HISTORY_EXPORT_INTERVAL` seconds (default
+   900), and only when the history changed, the gateway seals an export:
+   - Format: `rebekah.sealed-history.v1`, built as ephemeral X25519 →
+     HKDF-SHA256 → AES-256-GCM, with the header as associated data.
+   - Contents: `rebekah.history-export.v1`, at most 20 recent sessions with
+     their latest 20 messages, ≤192 KiB, using the bounded projections above.
+   - Destination: `POST /api/connector/history`, primary Dash target only.
+     Mirrors never receive it, and the RBQ transport does not carry it.
+   - Logging: content is never logged, only the HTTP outcome.
+4. **Dash.** It accepts an envelope only if it is sealed to an active key whose
+   owner can view this instance. It serves envelopes only to that owner, who
+   opens them in the browser. See ragbaz-dash `docs/SEALED-HISTORY.md`.
 
-Until that exists, read history through the local console or the gateway API.
+Interoperability is pinned in both directions with synthetic known-answer
+envelopes:
+- `tests/sealed-history-webcrypto.json`, sealed by WebCrypto and opened here.
+- Dash's `test/fixtures/sealed-history-python.json`, sealed here and opened by
+  WebCrypto.
+
+There is no key backup or passkey-PRF wrapping yet. If the browser loses the
+key, revoke it on Dash and pin a new one.

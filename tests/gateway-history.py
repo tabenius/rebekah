@@ -134,6 +134,87 @@ class HistoryViews(unittest.TestCase):
         self.assertNotIn("rebekah.history", json.dumps(views, default=str))
 
 
+def open_sealed(envelope, private_raw, public_b64u):
+    """A Python opener mirroring Dash's WebCrypto one (shared/sealed-history.js)."""
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X25519PublicKey
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+    recipient = gw._unb64u(public_b64u)
+    epk = gw._unb64u(envelope["epk"])
+    shared = X25519PrivateKey.from_private_bytes(private_raw).exchange(X25519PublicKey.from_public_bytes(epk))
+    key = HKDF(algorithm=hashes.SHA256(), length=32, salt=epk + recipient, info=gw.SEAL_INFO).derive(shared)
+    header = {k: envelope[k] for k in ("schema", "suite", "recipient", "epk", "export_id", "observed_at")}
+    return AESGCM(key).decrypt(gw._unb64u(envelope["nonce"]), gw._unb64u(envelope["ciphertext"]), gw.seal_header_aad(header))
+
+
+def keypair():
+    from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
+    private = X25519PrivateKey.generate()
+    return private.private_bytes_raw(), gw._b64u(private.public_key().public_bytes_raw())
+
+
+class SealedHistory(unittest.TestCase):
+    def test_round_trip_and_tamper(self):
+        private, public = keypair()
+        env = gw.seal_history(b'{"x":1}', public, "a" * 32, 1700000000)
+        self.assertEqual(set(env), {"schema", "suite", "recipient", "epk", "export_id", "observed_at", "nonce", "ciphertext"})
+        self.assertEqual(env["recipient"], gw.history_recipient(public)[1])
+        self.assertEqual(open_sealed(env, private, public), b'{"x":1}')
+        with self.assertRaises(Exception):
+            open_sealed({**env, "observed_at": 1700000001}, private, public)
+
+    def test_opens_a_webcrypto_envelope(self):
+        # Sealed in a browser-equivalent WebCrypto implementation; synthetic test key.
+        with open(os.path.join(HERE, "sealed-history-webcrypto.json")) as handle:
+            kat = json.load(handle)
+        plain = open_sealed(kat["envelope"], gw._unb64u(kat["private_key"]), kat["public_key"])
+        self.assertIn(b"Known-answer from WebCrypto", plain)
+
+    def test_recipient_and_config_validation(self):
+        with self.assertRaises(ValueError):
+            gw.history_recipient("short")
+        _, public = keypair()
+        problems = cfg(REBEKAH_HISTORY_RECIPIENT=public).validate()
+        self.assertTrue(any("Dash push key" in p for p in problems))
+        problems = cfg(REBEKAH_HISTORY_RECIPIENT="!!", REBEKAH_MNEME_SOCKET=None).validate()
+        self.assertTrue(any("base64url" in p or "X25519" in p for p in problems))
+        self.assertTrue(any("Mneme" in p for p in problems))
+
+    def test_export_is_bounded_and_recent_first(self):
+        body = json.loads(gw.history_export(cfg()))
+        self.assertEqual(body["schema"], "rebekah.history-export.v1")
+        self.assertIs(body["trusted"], False)
+        self.assertEqual(CALLS[-1][1]["sort"], "created_desc")
+        self.assertLessEqual(len(json.dumps(body)), gw.HISTORY_EXPORT_MAX)
+
+    def test_pusher_seals_only_to_the_pinned_key_and_logs_no_content(self):
+        private, public = keypair()
+        c = cfg(REBEKAH_HISTORY_RECIPIENT=public, REBEKAH_DASH_URL="http://127.0.0.1:9",
+                REBEKAH_DASH_PUSH_KEY="rbkp_" + "a" * 40, WEFTMARK_PORT="9", EPHOR_PORT="9")
+        logs, sent = [], []
+        pusher = gw.DashPusher(c, gw.Authenticator(c), log=logs.append)
+        pusher._call = lambda method, path, body=None: (sent.append((method, path, body)) or (200, {"ok": True}, None))
+        pusher.push_history()
+        self.assertEqual([(m, p) for m, p, _ in sent], [("POST", "/api/connector/history")])
+        envelope = sent[0][2]
+        self.assertNotIn("Synthetic refactor", json.dumps(envelope))
+        self.assertIn(b"Synthetic refactor", open_sealed(envelope, private, public))
+        pusher.push_history()
+        self.assertEqual(len(sent), 1, "not due again before the interval")
+        pusher.history_due = 0
+        pusher.push_history()
+        self.assertEqual(len(sent), 1, "unchanged history is not pushed again")
+        pusher.history_due, pusher.history_digest = 0, None
+        pusher._call = lambda method, path, body=None: (422, {"error": "unknown_recipient"}, None)
+        pusher.push_history()
+        self.assertTrue(any("422" in line and "unknown_recipient" in line for line in logs))
+        self.assertFalse(any("Synthetic" in line for line in logs))
+        mirror = gw.DashPusher(c, gw.Authenticator(c), commands=False, log=logs.append)
+        mirror._call = lambda *a, **k: self.fail("mirrors never receive history")
+        mirror.push_history()
+
+
 class Routes(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

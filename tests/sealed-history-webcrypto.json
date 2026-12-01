@@ -1,0 +1,14 @@
+{
+  "private_key": "sHpoXO9dtBXp9jaEts-97BYdmCCkkAeLPTRoOyEgw3I",
+  "public_key": "qhE3dvPxp-A_1Mb2xCGhytX6JKtVyNNjdz_HKH1AJlU",
+  "envelope": {
+    "schema": "rebekah.sealed-history.v1",
+    "suite": "X25519-HKDF-SHA256-AES256GCM",
+    "recipient": "c661252293b2a3393a4f4d2e894ab38cdd84de02231d6c54b557a7bd62e8d324",
+    "epk": "CEktlYbtBK3TdtnDfvholHv0MakJlEHq_Hc2L1tTCSY",
+    "export_id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "observed_at": 1796140800,
+    "nonce": "HI-axXV5d_fjrT-t",
+    "ciphertext": "4DRQBeXYZH6_Nj-wb1ZNLwdI1dh2g3rdAx_YStZt4lihkyE-X-lJvxivwNqIkcFwzUaaxOueBzee-j_r0klQtVMbja3g-Z4ZUkZASwEfOCnTwOND-9jgxrlb5NZaqigPL03cS2G7wktkSR4"
+  }
+}
