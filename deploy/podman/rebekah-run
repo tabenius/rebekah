@@ -14,6 +14,7 @@
 #   REBEKAH_MEMORY     memory limit, e.g. 16g            (default: none)
 #   REBEKAH_ENV_FILE   extra container env (no secrets)  (default: ~/.config/rebekah/container.env)
 #   REBEKAH_RUNTIME_STATUS_DIR host snapshot directory (optional, read-only)
+#   REBEKAH_PRESERVATION_HOST_DIR dedicated preservation report directory (opt-in, read-only; shared with linked Dash)
 #   REBEKAH_DAILY_AGENDA_HOST_DIR generated agenda directory (optional, read-only)
 #   REBEKAH_BINARIES_HOST_DIR rbq binaries layer, e.g. ~/.rbq/objects/binaries
 #                      (optional, read-only; only that layer, never the rbq home)
@@ -98,6 +99,15 @@ if [[ -n "${REBEKAH_RUNTIME_STATUS_DIR:-}" ]]; then
 fi
 if [[ -r "$env_file" ]]; then
   args+=(--env-file "$env_file")
+fi
+if [[ -n "${REBEKAH_PRESERVATION_HOST_DIR:-}" ]]; then
+  preservation_dir="$REBEKAH_PRESERVATION_HOST_DIR"
+  if [[ ! -d "$preservation_dir" || "$preservation_dir" != /* || "$preservation_dir" == *,* || "$(basename "$preservation_dir")" != rbq-preservation ]]; then
+    printf 'rebekah-run: use a dedicated absolute directory named rbq-preservation, without comma\n' >&2
+    exit 1
+  fi
+  args+=(--mount "type=bind,src=$preservation_dir,dst=/run/rbq-preservation,ro")
+  args+=(--env "REBEKAH_PRESERVATION_DIR=/run/rbq-preservation")
 fi
 if [[ -n "${REBEKAH_DAILY_AGENDA_HOST_DIR:-}" ]]; then
   agenda_dir="$REBEKAH_DAILY_AGENDA_HOST_DIR"

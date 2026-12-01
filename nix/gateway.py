@@ -145,6 +145,8 @@ class Config:
             "REBEKAH_NOSTOI_LEDGER", state_dir + "/gateway/nostoi.jsonl"
         ).strip()
         self.runtime_snapshot = env.get("REBEKAH_RUNTIME_STATUS", env.get("RAGBAZ_RUNTIME_STATUS", "")).strip()
+        # Explicit opt-in: this minimal observation may also be sent to linked Dash.
+        self.preservation_dir = env.get("REBEKAH_PRESERVATION_DIR", "").strip()
         # Private, operator-selected read-only artifact directory; never scan the host.
         self.daily_agenda_dir = env.get("REBEKAH_DAILY_AGENDA_DIR", "").strip()
 
@@ -1067,6 +1069,63 @@ def v1_daily_agenda(cfg):
         return {**base, "status": "unavailable"}
 
 
+PRESERVATION_SCHEMA = "rbq.preservation-observation.v1"
+PRESERVATION_LAYERS = ("mneme", "frog", "agenda", "git", "hypomnema", "binaries")
+PRESERVATION_COUNTS = ("snapshots", "logical_bytes", "stored_bytes",
+                       "missing_chunks", "missing_bytes", "orphan_bytes")
+
+
+def preservation_snapshot(directory):
+    """Read an explicitly selected minimal host report; no object-store access."""
+    base = {"schema": PRESERVATION_SCHEMA, "status": "unavailable",
+            "observed_at": None, "layers": []}
+    try:
+        if not os.path.isabs(directory):
+            raise ValueError("directory must be absolute")
+        raw = json.loads(_agenda_file(directory, "preservation.json", 16384))
+        if not isinstance(raw, dict) or raw.get("schema") != PRESERVATION_SCHEMA:
+            raise ValueError("schema")
+        stamp = raw["observed_at"]
+        if not isinstance(stamp, str) or not re.fullmatch(
+                r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})", stamp):
+            raise ValueError("timestamp")
+        observed = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+        rows = raw["layers"]
+        if not isinstance(rows, list) or len(rows) != len(PRESERVATION_LAYERS):
+            raise ValueError("layer set")
+        by_layer = {}
+        for row in rows:
+            name, state, configured, stats = (row["layer"], row["state"],
+                                               row["mirror_configured"], row["stats"])
+            if name not in PRESERVATION_LAYERS or name in by_layer or type(configured) is not bool:
+                raise ValueError("invalid layer")
+            if state not in ("disabled", "unavailable", "incomplete", "empty", "present"):
+                raise ValueError("invalid state")
+            if state == "unavailable":
+                if stats is not None:
+                    raise ValueError("unavailable stats")
+            else:
+                if not isinstance(stats, dict):
+                    raise ValueError("missing stats")
+                stats = {key: stats[key] for key in PRESERVATION_COUNTS}
+                if any(type(n) is not int or not 0 <= n <= 2**53-1 for n in stats.values()):
+                    raise ValueError("invalid counter")
+                if (state == "incomplete" and not stats["missing_chunks"]
+                        or state in ("empty", "present") and stats["missing_chunks"]
+                        or state == "empty" and stats["snapshots"]
+                        or state == "present" and not stats["snapshots"]):
+                    raise ValueError("contradictory state")
+            by_layer[name] = {"layer": name, "state": state,
+                              "mirror_configured": configured, "stats": stats}
+        age = (datetime.now(timezone.utc) - observed).total_seconds()
+        status = "clock-skew" if age < 0 else "stale" if age > 300 else "current"
+        return {"schema": PRESERVATION_SCHEMA, "status": status,
+                "observed_at": observed.isoformat(),
+                "layers": [by_layer[name] for name in PRESERVATION_LAYERS]}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError, RecursionError):
+        return base
+
+
 def v1_system(cfg, auth):
     routes = {nm: "/frog/api/v1/kanban" if nm == "frog" else "/" + nm + "/" for nm in sorted(cfg.backends)}
     backends = {nm: {"route": route} for nm, route in routes.items()}
@@ -1079,6 +1138,7 @@ def v1_system(cfg, auth):
         "ui": cfg.ui_enabled,
         "backends": backends,
         "runtime": runtime_snapshot(cfg.runtime_snapshot),
+        **({"preservation": preservation_snapshot(cfg.preservation_dir)} if cfg.preservation_dir else {}),
         "urls": {"console": "/" if cfg.ui_enabled else None,
                   "backends": routes},
         "workflows": {
