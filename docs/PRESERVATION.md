@@ -21,3 +21,16 @@ empty. Freshness uses the producer timestamp (300 seconds); future timestamps
 are clock-skew. All six layer names, states and counters are checked and only
 the fixed projection is returned. Presence is local chunk accounting, not
 digest verification, remote synchronization or recovery evidence.
+
+## Local System view
+
+The authenticated console displays the observation only when the gateway includes
+the preservation member. It shows producer freshness, the six fixed layers,
+local counters and mirror configuration. Missing or invalid observations are
+unavailable, not zero; stale and clock-skew observations remain labelled.
+No remote backup, verified restore, synchronization or digest-verification
+claim is made. Refresh and signout clear the view with the System lifecycle.
+The local rendering is dependency-free and does not change the pinned shared
+operator bundle or introduce a new native operation or network request.
+Browser fixtures cover stale/incomplete, unavailable, omitted and delayed
+post-signout responses; deployed image parity remains a separate gate.
