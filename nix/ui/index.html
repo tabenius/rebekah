@@ -1138,6 +1138,47 @@
     return "offline";
   }
 
+  // This is a local read-only projection of the gateway's bounded observation.
+  // Never treat counts or mirror configuration as evidence of backup/recovery.
+  function renderPreservation(raw) {
+    const tile = el("div", "tile optional");
+    tile.id = "preservationInventory";
+    tile.style.gridColumn = "1 / -1";
+    tile.appendChild(el("div", "name", "RebSync preservation observation"));
+    const states = ["current", "stale", "clock-skew", "unavailable"];
+    const status = raw?.schema === "rbq.preservation-observation.v1" &&
+      states.includes(raw.status) ? raw.status : "unavailable";
+    tile.appendChild(el("div", "state", "Observation: " + status));
+    tile.appendChild(el("div", "sub",
+      "Local chunk accounting only; not digest verification, remote synchronization or recovery evidence."));
+    tile.appendChild(el("div", "sub",
+      "Opt-in metrics may also be visible to the configured linked Dash connector."));
+    if (status === "unavailable") return tile;
+    if (typeof raw.observed_at === "string")
+      tile.appendChild(el("div", "sub", "Observed: " + raw.observed_at));
+    const layers = ["mneme", "frog", "agenda", "git", "hypomnema", "binaries"];
+    const layerStates = ["disabled", "unavailable", "incomplete", "empty", "present"];
+    const counters = [["snapshots", "snapshots"], ["logical_bytes", "logical bytes"],
+      ["stored_bytes", "stored bytes"], ["missing_chunks", "missing chunks"],
+      ["missing_bytes", "missing bytes"], ["orphan_bytes", "orphan bytes"]];
+    for (const name of layers) {
+      const row = Array.isArray(raw.layers) ? raw.layers.find(r => r?.layer === name) : null;
+      const state = layerStates.includes(row?.state) ? row.state : "unavailable";
+      const detail = el("div", "sub", name + ": " + state);
+      if (typeof row?.mirror_configured === "boolean")
+        detail.appendChild(el("div", "", row.mirror_configured ? "Mirror configured" : "Mirror not configured"));
+      if (state !== "unavailable" && row?.stats) {
+        const values = counters.map(([key, label]) => {
+          const n = row.stats[key];
+          return label + ": " + (Number.isSafeInteger(n) && n >= 0 ? n.toLocaleString() : "unknown");
+        });
+        detail.appendChild(el("div", "", values.join(" · ")));
+      }
+      tile.appendChild(detail);
+    }
+    return tile;
+  }
+
   async function loadServices() {
     if (!info) return;
     const connection = info, attempt = authAttempt;
@@ -1200,6 +1241,8 @@
       }
     } else host.textContent = "Detailed host diagnostics below.";
     if (!current()) return;
+    if (Object.prototype.hasOwnProperty.call(sys.data, "preservation"))
+      tiles.appendChild(renderPreservation(sys.data.preservation));
     if (!backends.length) {
       tiles.appendChild(el("div", "empty", "No backends exposed."));
       setSysState("ready", 0);
