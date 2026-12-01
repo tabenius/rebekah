@@ -46,15 +46,15 @@ jobs:
           READ_TOKEN: ${{ secrets.READ_TOKEN }}
         run: |
           if [ -z "$READ_TOKEN" ]; then
-            echo "::error::READ_TOKEN is missing or unavailable to this workflow. Configure a read-only credential for Pieces and Mouseion."
+            echo "::error::READ_TOKEN is missing or unavailable to this workflow. Configure a read-only credential for Pieces, Mouseion and Artifacts."
             exit 1
           fi
       - name: Checkout Pieces (read-only)
         uses: actions/checkout@v4
         with:
           repository: tabenius/pieces.ragbaz
-          ref: 9dc710d2f9ded7408556fd8dd5e91d0437bf4c82
-          # Pieces #32 reconciled candidate; switch to reviewed main merge SHA after CI.
+          ref: 035fea0fdd50a49bf58179d2bacc6d1f491ac97d
+          # Pieces #32 merged into main after all CI workflows passed.
           token: ${{ secrets.READ_TOKEN }}
           path: consumers/pieces.ragbaz
           persist-credentials: false
@@ -71,7 +71,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: tabenius/artifacts
-          ref: ebbc53940b5e4737e6f49577772cb36c76708957
+          ref: 1f8d7fdbc46f5f6993f14d876518e306812609e1
           token: ${{ secrets.READ_TOKEN }}
           path: consumers/artifacts
           persist-credentials: false
