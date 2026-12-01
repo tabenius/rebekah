@@ -1,5 +1,5 @@
 { dockerTools, bash, coreutils, curl, findutils, git, gnugrep, jq, ollama
-, nostoi, opencode, procps, python3, tini, util-linux, weftmark, sylvae, rbq
+, nostoi, opencode, procps, python3, tini, util-linux, weftmark, sylvae, rbq, mneme
   # Ephor is opt-in (docs/HUMAN-INTERFACE-PLAN.md §1, §6.8): the baseline image
   # is built without it, from public sources only. `.#image-ephor` passes the
   # governance-http bridge in; it still starts only with REBEKAH_EPHOR_ENABLE=1.
@@ -17,7 +17,7 @@ dockerTools.buildLayeredImage {
 
   contents = [
     bash coreutils curl findutils git gnugrep jq nostoi ollama opencode procps sylvae
-    tini util-linux weftmark rbq dockerTools.caCertificates
+    tini util-linux weftmark rbq mneme dockerTools.caCertificates
   ] ++ lib.optional (ephor != null) ephor
     # Streams Ephor's SQLite audit chain off the host (opt-in, with Ephor).
     ++ lib.optional (ephor != null && litestream != null) litestream;
@@ -36,6 +36,7 @@ dockerTools.buildLayeredImage {
       var/lib/rebekah/ephor \
       var/lib/rebekah/agent-proxy \
       var/lib/rebekah/gateway \
+      var/lib/rebekah/mneme \
       workspace
 
     # Each service gets its own primary group (gid == uid) so a 0750 state
@@ -52,6 +53,7 @@ dockerTools.buildLayeredImage {
       'gateway:x:10005:10005:Rebekah API gateway:/var/lib/rebekah:/sbin/nologin' \
       'ephor:x:10006:10006:Ephor governance service:/var/lib/rebekah/ephor:/sbin/nologin' \
       'agent-proxy:x:10007:10007:Ephor MCP gate:/var/lib/rebekah/agent-proxy:/sbin/nologin' \
+      'mneme:x:10008:10008:Mneme history index:/var/lib/rebekah/mneme:/sbin/nologin' \
       > etc/passwd
     printf '%s\n' \
       'root:x:0:' \
@@ -63,6 +65,7 @@ dockerTools.buildLayeredImage {
       'gateway:x:10005:' \
       'ephor:x:10006:' \
       'agent-proxy:x:10007:' \
+      'mneme:x:10008:' \
       > etc/group
 
     chmod 0750 var/lib/rebekah/*

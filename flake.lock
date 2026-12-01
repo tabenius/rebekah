@@ -3,14 +3,30 @@
     "ephor-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1,
-        "narHash": "sha256-/TULOF6l23FKDLFo0EUdRFesf8FeYKrLk3HMYvNloXU=",
         "path": "./nix/ephor-absent",
         "type": "path"
       },
       "original": {
         "path": "./nix/ephor-absent",
         "type": "path"
+      },
+      "parent": []
+    },
+    "mneme-src": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796121339,
+        "narHash": "sha256-E2A5QPOxSOMik19d0MhW8G9SwqFwCSKPMkZwHiNa6Bw=",
+        "owner": "tabenius",
+        "repo": "mneme",
+        "rev": "135e8e6e0a0baa9bf47cec0168d03c02c8ecac58",
+        "type": "github"
+      },
+      "original": {
+        "owner": "tabenius",
+        "repo": "mneme",
+        "rev": "135e8e6e0a0baa9bf47cec0168d03c02c8ecac58",
+        "type": "github"
       }
     },
     "nixpkgs": {
@@ -65,6 +81,7 @@
     "root": {
       "inputs": {
         "ephor-src": "ephor-src",
+        "mneme-src": "mneme-src",
         "nixpkgs": "nixpkgs",
         "nostoi-src": "nostoi-src",
         "rbq-src": "rbq-src",

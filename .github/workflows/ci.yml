@@ -37,6 +37,8 @@ jobs:
           bash tests/gateway.sh
       - name: Test the Dash push client
         run: python3 tests/dash-push.py
+      - name: Test the session history views (Mneme)
+        run: python3 tests/gateway-history.py
       - name: Test the private agenda view
         run: python3 tests/daily-agenda.py
       - name: Test optional shared operator bundle integrity
@@ -62,6 +64,8 @@ jobs:
         run: CONTAINER_RUNTIME=docker python3 tests/deploy-check.py --image rebekah:latest
       - name: Smoke test
         run: bash tests/smoke.sh
+      - name: Smoke test with session history (Mneme) enabled
+        run: REBEKAH_SMOKE_MNEME=1 bash tests/smoke.sh
 
   # The browser host test uses a synthetic module, not private Dash source.
   # Run separately so Nix/image failures cannot hide operator lifecycle regressions.

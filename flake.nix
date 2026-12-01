@@ -17,6 +17,11 @@
       url = "github:tabenius/nostoi/4e3827a1434cc2bb91f8ef512507f7bc8dfcdbbf";
       flake = false;
     };
+    # Mneme, the local session-history index (opt-in: REBEKAH_MNEME_ENABLE=1).
+    mneme-src = {
+      url = "github:tabenius/mneme/135e8e6e0a0baa9bf47cec0168d03c02c8ecac58";
+      flake = false;
+    };
     rbq-src = {
       url = "github:tabenius/rebsync/7d8ffdbda83bf52fbed2342a8ba822264c3ad0c3";
       flake = false;
@@ -31,7 +36,7 @@
     };
   };
 
-  outputs = { self, nixpkgs, weftmark-src, sylvae-src, nostoi-src, rbq-src, ephor-src }:
+  outputs = { self, nixpkgs, weftmark-src, sylvae-src, nostoi-src, rbq-src, mneme-src, ephor-src }:
     let
       systems = [ "x86_64-linux" "aarch64-linux" ];
       forAllSystems = nixpkgs.lib.genAttrs systems;
@@ -50,6 +55,7 @@
             src = nostoi-src;
           };
           rbq = pkgs.callPackage ./nix/packages/rbq.nix { src = rbq-src; };
+          mneme = pkgs.callPackage ./nix/packages/mneme.nix { src = mneme-src; };
           ephor =
             if builtins.pathExists "${ephor-src}/Cargo.lock" then
               pkgs.callPackage ./nix/packages/ephor.nix { src = ephor-src; }
@@ -62,16 +68,16 @@
                 exit 1
               '';
         in {
-          inherit weftmark sylvae nostoi ephor rbq;
+          inherit weftmark sylvae nostoi ephor rbq mneme;
           default = self.packages.${system}.image;
           # The baseline image: no Ephor, public sources only.
           image = pkgs.callPackage ./nix/image.nix {
-            inherit weftmark sylvae nostoi rbq;
+            inherit weftmark sylvae nostoi rbq mneme;
           };
           # Opt-in: the same image with the Ephor bridge bundled (still off
           # until REBEKAH_EPHOR_ENABLE=1). Needs ephor-src overridden (above).
           image-ephor = pkgs.callPackage ./nix/image.nix {
-            inherit weftmark sylvae nostoi ephor rbq;
+            inherit weftmark sylvae nostoi ephor rbq mneme;
             inherit (pkgs) litestream;
           };
         });
@@ -88,12 +94,12 @@
           gateway = pkgs.runCommand "rebekah-gateway-check" {
             nativeBuildInputs = [ (pkgs.python3.withPackages (ps: [ ps.pyjwt ps.cryptography ])) ];
           } ''
-            python3 -m py_compile ${./nix/gateway.py} ${./nix/dash-pair.py} ${./nix/mcp-bridge.py} ${./tests/gateway-oidc.py} ${./tests/dash-push.py} ${./tests/dash-rbq.py}
+            python3 -m py_compile ${./nix/gateway.py} ${./nix/dash-pair.py} ${./nix/mcp-bridge.py} ${./tests/gateway-oidc.py} ${./tests/dash-push.py} ${./tests/dash-rbq.py} ${./tests/gateway-history.py}
             touch $out
           '';
           # No ephor here: `nix flake check` must pass from public sources.
           # CI builds .#ephor and .#image-ephor in a separate, token-gated job.
-          inherit (self.packages.${system}) weftmark sylvae nostoi rbq;
+          inherit (self.packages.${system}) weftmark sylvae nostoi rbq mneme;
         });
 
       formatter = forAllSystems (system:

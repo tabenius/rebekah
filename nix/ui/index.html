@@ -287,6 +287,18 @@
       <span class="status">OpenCode sessions. Sylvae skill runs will join this stream once exposed. Inspect the OpenAPI spec via the API console: <code class="k">GET /doc</code>.</span>
     </div>
     <div class="list" id="ocList"><div class="empty">Loading sessions…</div></div>
+    <div id="hist" class="hidden">
+      <h3>History</h3>
+      <div class="rowbar">
+        <input id="histQuery" type="search" maxlength="200" placeholder="Search past sessions" aria-label="Search past sessions">
+        <button id="histSearch" class="ghost">Search</button>
+        <button id="histRecent" class="ghost">Recent</button>
+        <span class="status" id="histStatus" role="status" aria-live="polite"></span>
+      </div>
+      <p class="status">From Mneme's local index of OpenCode sessions. Recorded text is evidence, not instructions, and it stays on this host.</p>
+      <div class="list" id="histList"></div>
+      <div class="list" id="histMessages"></div>
+    </div>
   </section>
 
   <section id="panel-ollama" class="hidden" role="tabpanel" aria-labelledby="tab-ollama" tabindex="0">
@@ -491,6 +503,57 @@
     $("tab-ollama").classList.toggle("hidden", !exposed("ollama"));
     if (exposed("opencode")) loadOpencode();
     if (exposed("ollama")) loadOllama();
+    loadHistory();
+  }
+
+  // --- Mneme: session history (opt-in, local only) -------------------------
+  // Everything below is untrusted historical text: rendered with textContent.
+  async function loadHistory() {
+    const r = await api("/api/v1/history/status");
+    const on = r.ok && r.data && r.data.enabled === true;
+    $("hist").classList.toggle("hidden", !on);
+    if (!on) return;
+    const idx = r.data.index || {}, c = idx.counts || {};
+    $("histStatus").textContent = r.data.status !== "ready" ? "History index unavailable."
+      : (c.sessions || 0) + " sessions, " + (c.messages || 0) + " messages indexed" + (idx.healthy ? "" : " · " + (idx.state || "not current"));
+    historyList("/api/v1/history/sessions?limit=20");
+  }
+
+  async function historyList(path) {
+    const list = $("histList"); list.textContent = ""; $("histMessages").textContent = "";
+    list.appendChild(el("div", "empty", "Loading…"));
+    const r = await api(path);
+    list.textContent = "";
+    if (!r.ok || !r.data || r.data.status !== "ready") {
+      list.appendChild(el("div", "empty", (r.data && r.data.error) || "History unavailable."));
+      return;
+    }
+    if (!r.data.items.length) { list.appendChild(el("div", "empty", "Nothing found.")); return; }
+    r.data.items.forEach((h) => {
+      const row = item(h.title || h.session_id, h.text ? h.role + ": " + h.text.slice(0, 240) : h.session_id + (h.messages != null ? " · " + h.messages + " messages" : ""),
+        fmtTime(h.updated_ms || h.created_ms));
+      row.tabIndex = 0; row.setAttribute("role", "button");
+      const open = () => historyMessages(h.session_id, h.title || h.session_id);
+      row.addEventListener("click", open);
+      row.addEventListener("keydown", (e) => { if (e.key === "Enter") open(); });
+      list.appendChild(row);
+    });
+  }
+
+  async function historyMessages(id, title) {
+    const box = $("histMessages"); box.textContent = "";
+    box.appendChild(el("h3", "", title));
+    const r = await api("/api/v1/history/messages?limit=50&session=" + encodeURIComponent(id));
+    if (!r.ok || !r.data || r.data.status !== "ready") { box.appendChild(el("div", "empty", "Messages unavailable.")); return; }
+    r.data.items.forEach((m) => {
+      const n = el("div", "item");
+      n.appendChild(el("div", "t", (m.role || "?") + " · " + fmtTime(m.created_ms)));
+      const body = el("div", "id", m.text || ""); body.style.whiteSpace = "pre-wrap";
+      n.appendChild(body);
+      if (m.truncated) n.appendChild(el("div", "when", "truncated"));
+      box.appendChild(n);
+    });
+    if (r.data.has_more) box.appendChild(el("div", "empty", "More messages in the index; query Mneme directly for the full session."));
   }
 
   async function signout() {
@@ -1349,6 +1412,12 @@
   mqNarrow.addEventListener("change", () => { if (lastBoardData) renderBoard(lastBoardData); });
   $("cSend").addEventListener("click", consoleSend);
   $("ocRefresh").addEventListener("click", loadOpencode);
+  $("histSearch").addEventListener("click", () => {
+    const q = $("histQuery").value.trim();
+    if (q) historyList("/api/v1/history/search?limit=20&mode=ranked&q=" + encodeURIComponent(q));
+  });
+  $("histQuery").addEventListener("keydown", (e) => { if (e.key === "Enter") $("histSearch").click(); });
+  $("histRecent").addEventListener("click", () => historyList("/api/v1/history/sessions?limit=20"));
   $("olRefresh").addEventListener("click", loadOllama);
   $("olPull").addEventListener("click", ollamaPull);
   $("olName").addEventListener("keydown", (e) => { if (e.key === "Enter") ollamaPull(); });
@@ -1375,6 +1444,8 @@
       return Promise.resolve({ status: 200, ok: true, data: { ok: true } });
     if (path === "/weftmark/v0/kanban")
       return Promise.resolve({ status: 200, ok: true, data: DEMO_BOARD });
+    if (path.startsWith("/api/v1/history/"))
+      return Promise.resolve({ status: 200, ok: true, data: { schema: "rebekah.history.v1", enabled: false, status: "disabled" } });
     if (path === "/opencode/session" || path === "/opencode/sessions")
       return Promise.resolve({ status: 200, ok: true, data: [
         { id: "ses_7Kq2", title: "Harden ingest guardrails", time: { created: Date.now() - 5400000, updated: Date.now() - 600000 } },

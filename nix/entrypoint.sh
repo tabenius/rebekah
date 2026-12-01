@@ -30,6 +30,12 @@ mcp_gate_sylvae_oversight_port=9104
 # REBEKAH_EPHOR_ENABLE=1 to supervise the bundled bridge (the image-ephor
 # build), or leave it 0 and set EPHOR_URL to use an external deployment.
 ephor_enable="${REBEKAH_EPHOR_ENABLE:-0}"
+# Mneme (opt-in): a local index of OpenCode's session history, so an operator
+# can search past sessions through the gateway (docs/HISTORY.md). It runs as
+# its own UID (10008) and reads OpenCode over loopback with GET only. Its index
+# is reachable only by the gateway's UID, through rebekah-mcp-bridge. History
+# never leaves the host in plaintext: nothing pushes it to Dash.
+mneme_enable="${REBEKAH_MNEME_ENABLE:-0}"
 # Ephor's audit chain is kept in this append-only SQLite database (on the state
 # volume by default; point it at another Ephor database file to share one), and
 # streamed off the host by Litestream when a replica is configured: either
@@ -131,6 +137,19 @@ doctor() {
         failed=1
       fi
     done
+  fi
+
+  if [[ "$mneme_enable" == 1 ]]; then
+    for gate_binary in mneme rebekah-mcp-bridge; do
+      if command -v "$gate_binary" >/dev/null 2>&1; then
+        printf 'ok      binary/%s\n' "$gate_binary"
+      else
+        printf 'failed  binary/%s missing (REBEKAH_MNEME_ENABLE=1 needs it)\n' "$gate_binary" >&2
+        failed=1
+      fi
+    done
+  else
+    printf 'ok      mneme/disabled\n'
   fi
 
   if command -v rebekah-ephor >/dev/null 2>&1; then
@@ -275,6 +294,16 @@ health() {
     check_url ephor "http://$ephor_host:$ephor_port/health" || failed=1
     check_gate weftmark "$mcp_gate_weftmark_port" || failed=1
     check_gate sylvae "$mcp_gate_sylvae_port" || failed=1
+  fi
+  if [[ "$mneme_enable" == 1 ]]; then
+    # The gateway's only way in: the bridge's socket. Its index may still be
+    # empty (OpenCode has no sessions yet); that is history state, not health.
+    if [[ -S "$run_dir/mneme/mcp.sock" ]]; then
+      printf 'ok      mneme\n'
+    else
+      printf 'failed  mneme (no history socket)\n' >&2
+      failed=1
+    fi
   fi
   if [[ "$gateway_enable" != 0 ]]; then
     # The gateway always listens on loopback too; check it there. When TLS is
@@ -501,6 +530,42 @@ start_mcp_proxy() {
   printf 'rebekah: MCP gate %s on 127.0.0.1:%s\n' "$name" "$port"
 }
 
+# Mneme (opt-in), as its own UID 10008:
+#   - the collector reads OpenCode over loopback (GET only, Mneme's own rule)
+#     with a copy of OpenCode's password that only 10008 can read;
+#   - its read-only MCP server is reachable only by the gateway (10005),
+#     through rebekah-mcp-bridge, which checks the peer UID. OpenCode's agents
+#     cannot query it, so history cannot be fed back to them through Rebekah.
+start_mneme() {
+  local dir="$state_dir/mneme" sock_dir="$run_dir/mneme" password_file _
+  password_file="$dir/opencode-credential.json"
+  # A fresh root-owned file each boot, chmod before chown (as for WeftMark's
+  # write token): once 10008 owns it, a mode change would need CAP_FOWNER.
+  rm -f "$password_file"
+  # Mneme reads a JSON service credential ({"password": ...}), never argv/env.
+  ( umask 077; jq -n --arg password "$OPENCODE_SERVER_PASSWORD" '{password: $password}' >"$password_file" )
+  chmod 0400 "$password_file"
+  chown 10008:10008 "$password_file"
+  mkdir -p "$sock_dir"
+  chown 0:0 "$sock_dir"
+  chmod 0711 "$sock_dir"
+  chown 10008:10008 "$sock_dir"
+
+  # The collector waits for OpenCode itself (it retries verification), so it
+  # can start alongside it.
+  MNEME_DB="$dir/index.sqlite" run_as 10008 "$dir" \
+    mneme collect --url "http://$opencode_host:$opencode_port" \
+      --password-file "$password_file" --follow \
+      ${REBEKAH_MNEME_RETAIN:+--retain-time "$REBEKAH_MNEME_RETAIN"} \
+      ${REBEKAH_MNEME_MAX_SIZE:+--max-size "$REBEKAH_MNEME_MAX_SIZE"}
+  MNEME_DB="$dir/index.sqlite" run_as 10008 "$dir" \
+    rebekah-mcp-bridge serve "$sock_dir/mcp.sock" 10005 -- mneme mcp
+  for _ in $(seq 1 50); do
+    [[ -S "$sock_dir/mcp.sock" ]] && break
+    sleep 0.1
+  done
+}
+
 serve() {
   local name
   for name in "${private_env[@]}"; do
@@ -517,14 +582,15 @@ serve() {
     "$state_dir/weftmark" \
     "$state_dir/ephor" \
     "$state_dir/agent-proxy" \
-    "$state_dir/gateway"
+    "$state_dir/gateway" \
+    "$state_dir/mneme"
   # chmod while root owns these dirs, so the mode change needs no CAP_FOWNER
   # and the container can run without it. On a restart with a persistent state
   # volume they already belong to the service UIDs, so take them back first
   # (CAP_CHOWN; the services are not running yet). chown -R then hands them out
   # again and preserves the mode.
-  chown 0:0 "$state_dir"/{ollama,opencode,sylvae,weftmark,ephor,agent-proxy,gateway}
-  chmod 0750 "$state_dir"/{ollama,opencode,sylvae,weftmark,ephor,agent-proxy}
+  chown 0:0 "$state_dir"/{ollama,opencode,sylvae,weftmark,ephor,agent-proxy,gateway,mneme}
+  chmod 0750 "$state_dir"/{ollama,opencode,sylvae,weftmark,ephor,agent-proxy,mneme}
   # The gateway state holds the SQLite auth DB (password hashes + sessions):
   # tighter than the others (0700), readable only by the gateway UID.
   chmod 0700 "$state_dir/gateway"
@@ -535,6 +601,7 @@ serve() {
   chown -R 10006:10006 "$state_dir/ephor"
   chown -R 10007:10007 "$state_dir/agent-proxy"
   chown -R 10005:10005 "$state_dir/gateway"
+  chown -R 10008:10008 "$state_dir/mneme"
   # Seed an offline-safe OpenCode configuration once. Defining Ollama here
   # does not disable online providers; credentials added later remain available.
   # An operator-created config always wins and is never overwritten.
@@ -654,6 +721,12 @@ serve() {
       env "${opencode_env[@]}" \
       opencode serve --hostname "$opencode_host" --port "$opencode_port"
 
+  local mneme_socket=""
+  if [[ "$mneme_enable" == 1 ]]; then
+    start_mneme
+    mneme_socket="$run_dir/mneme/mcp.sock"
+  fi
+
   # The authenticated API gateway. It fronts the loopback backends with a single
   # authenticated entry (token and/or OIDC) and is the only service meant to face
   # the LAN / a GUI / a HITL guest. If no token is supplied, mint a per-boot one
@@ -675,6 +748,7 @@ serve() {
       REBEKAH_MCP_GATE_OVERSIGHT_TOKEN="$mcp_gate_oversight_token" \
       REBEKAH_WEFTMARK_WRITE_TOKEN="$weftmark_write_token" \
       REBEKAH_NOSTOI_LEDGER="$state_dir/gateway/nostoi.jsonl" \
+      REBEKAH_MNEME_SOCKET="$mneme_socket" \
       run_as 10005 "$run_dir" rebekah-gateway
   fi
 

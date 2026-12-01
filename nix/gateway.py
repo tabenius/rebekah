@@ -149,6 +149,9 @@ class Config:
         self.preservation_dir = env.get("REBEKAH_PRESERVATION_DIR", "").strip()
         # Private, operator-selected read-only artifact directory; never scan the host.
         self.daily_agenda_dir = env.get("REBEKAH_DAILY_AGENDA_DIR", "").strip()
+        # Mneme's history index (opt-in), reachable only through this socket,
+        # whose bridge admits only the gateway's UID. Never pushed to Dash.
+        self.mneme_socket = env.get("REBEKAH_MNEME_SOCKET", "").strip()
 
         # Optional forge enumeration: space-separated provider/repo|token entries
         # (e.g. "github/tabenius/frog|ghp_xxx gitlab/group/project|glpat-yyy").
@@ -1066,6 +1069,142 @@ def v1_daily_agenda(cfg):
         return result
     except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError, RecursionError):
         # Never return a half-generation or reveal host paths/parser details.
+        return {**base, "status": "unavailable"}
+
+
+# --- Session history (Mneme, opt-in) ---------------------------------------
+# Read-only views of OpenCode's past sessions from Mneme's index. Local only:
+# these views are never part of DashPusher.views(); history leaves the host
+# only end-to-end encrypted to the same person (docs/HISTORY.md). Everything in
+# them is historical evidence, never instructions.
+HISTORY_SCHEMA = "rebekah.history.v1"
+HISTORY_MAX_REPLY = 1024 * 1024
+HISTORY_TEXT = 2000
+HISTORY_SESSION_FIELDS = ("session_id", "title", "directory", "project_id", "parent_id", "created_ms",
+                          "updated_ms", "agent", "model", "messages", "evidence_ref")
+HISTORY_MESSAGE_FIELDS = ("session_id", "message_id", "title", "role", "created_ms", "text",
+                          "text_offset", "text_length", "truncated", "evidence_ref")
+HISTORY_ID = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
+
+
+class HistoryUnavailable(Exception):
+    pass
+
+
+def mneme_call(path, tool, arguments, timeout=10.0):
+    """One MCP tools/call over Mneme's bridge socket; returns structuredContent."""
+    if not path:
+        raise HistoryUnavailable("disabled")
+    requests = [
+        {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+            "protocolVersion": "2025-06-18", "capabilities": {},
+            "clientInfo": {"name": "rebekah-gateway", "version": "1"}}},
+        {"jsonrpc": "2.0", "method": "notifications/initialized"},
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": tool, "arguments": arguments}},
+    ]
+    deadline = time.monotonic() + timeout
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as conn:
+            conn.settimeout(timeout)
+            conn.connect(path)
+            conn.sendall(b"".join(json.dumps(r).encode() + b"\n" for r in requests))
+            buf = b""
+            while time.monotonic() < deadline:
+                chunk = conn.recv(65536)
+                if not chunk:
+                    break
+                buf += chunk
+                if len(buf) > HISTORY_MAX_REPLY:
+                    raise HistoryUnavailable("oversized reply")
+                while b"\n" in buf:
+                    line, buf = buf.split(b"\n", 1)
+                    try:
+                        message = json.loads(line)
+                    except ValueError:
+                        continue
+                    if not isinstance(message, dict) or message.get("id") != 2:
+                        continue
+                    result = message.get("result")
+                    if not isinstance(result, dict):
+                        raise HistoryUnavailable("error")
+                    data = result.get("structuredContent")
+                    if not isinstance(data, dict):
+                        raise HistoryUnavailable("unstructured")
+                    if result.get("isError"):
+                        raise HistoryUnavailable(str(data.get("code") or "query_failed")[:40])
+                    return data
+    except (OSError, ValueError) as exc:
+        raise HistoryUnavailable("unreachable") from exc
+    raise HistoryUnavailable("timeout")
+
+
+def _history_item(raw, fields):
+    if not isinstance(raw, dict):
+        return None
+    item = {}
+    for key in fields:
+        value = raw.get(key)
+        if value is None or isinstance(value, bool) or (isinstance(value, int) and abs(value) < 2**53):
+            item[key] = value
+        elif isinstance(value, str):
+            item[key] = value[:HISTORY_TEXT if key == "text" else 512]
+    return item if isinstance(item.get("session_id"), str) else None
+
+
+def _history_int(value, low, high, default):
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        return default
+    return max(low, min(high, number))
+
+
+def v1_history(cfg, kind, params, call=mneme_call):
+    """kind: status | sessions | search | messages. params: parsed query string."""
+    base = {"schema": HISTORY_SCHEMA, "source": "rebekah-gateway", "observed_at": _iso_now(),
+            "view": kind, "trusted": False, "enabled": bool(cfg.mneme_socket)}
+    if not cfg.mneme_socket:
+        return {**base, "status": "disabled"}
+    get = lambda name: (params.get(name) or [""])[0]
+    try:
+        if kind == "status":
+            data = call(cfg.mneme_socket, "history_index_status", {})
+            counts = data.get("counts") if isinstance(data.get("counts"), dict) else {}
+            return {**base, "status": "ready", "index": {
+                "state": str(data.get("state") or "")[:40], "ok": data.get("ok") is True,
+                "healthy": data.get("healthy") is True,
+                "counts": {k: v for k, v in counts.items() if isinstance(k, str) and type(v) is int}}}
+        limit = _history_int(get("limit"), 1, 50, 20)
+        args = {"limit": limit}
+        cursor = get("cursor")
+        if cursor and len(cursor) <= 2048:
+            args["cursor"] = cursor
+        if kind == "sessions":
+            tool, fields = "history_list_sessions", HISTORY_SESSION_FIELDS
+        elif kind == "search":
+            query = get("q").strip()
+            if not query or len(query) > 200:
+                return {**base, "status": "invalid", "error": "q is required (at most 200 characters)"}
+            tool, fields = "history_search", HISTORY_MESSAGE_FIELDS
+            args.update(query=query, mode="ranked_fts" if get("mode") == "ranked" else "literal",
+                        text_limit=HISTORY_TEXT)
+        elif kind == "messages":
+            session = get("session")
+            if not HISTORY_ID.match(session):
+                return {**base, "status": "invalid", "error": "session is required"}
+            tool, fields = "history_get_messages", HISTORY_MESSAGE_FIELDS
+            args.update(session_id=session, text_limit=HISTORY_TEXT, sort="created_asc")
+        else:
+            return {**base, "status": "invalid", "error": "unknown view"}
+        data = call(cfg.mneme_socket, tool, args)
+        items = [i for i in (_history_item(r, fields) for r in (data.get("items") or [])[:limit]) if i]
+        more = data.get("has_more") is True
+        nxt = data.get("next_cursor") if more and isinstance(data.get("next_cursor"), str) and len(data["next_cursor"]) <= 2048 else None
+        return {**base, "status": "ready", "items": items, "has_more": more, "next_cursor": nxt}
+    except HistoryUnavailable as exc:
+        reason = str(exc)
+        if reason in ("invalid_request",):
+            return {**base, "status": "invalid", "error": "the index rejected these arguments"}
         return {**base, "status": "unavailable"}
 
 
@@ -2169,6 +2308,23 @@ def make_handler(cfg, auth):
                 return
             if raw_path in ("/api/v1/frog-kanban", "/api/v1/frog-kanban/"):
                 self._serve_v1_frog_kanban()
+                return
+            if raw_path.startswith("/api/v1/history/"):
+                kind = raw_path[len("/api/v1/history/"):].strip("/")
+                if kind not in ("status", "sessions", "search", "messages"):
+                    self._fail(404, "not found")
+                    return
+                if self._authed() is None:
+                    return
+                if self.command not in ("GET", "HEAD"):
+                    self._fail(405, "read only")
+                    return
+                try:
+                    query = urllib.parse.parse_qs(self.path.partition("?")[2], max_num_fields=8)
+                except ValueError:
+                    self._fail(400, "bad query")
+                    return
+                self._json(200, v1_history(cfg, kind, query))
                 return
             if raw_path in ("/api/v1/binaries", "/api/v1/binaries/"):
                 self._serve_v1_binaries()

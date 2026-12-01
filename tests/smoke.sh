@@ -14,6 +14,12 @@ else
   image="${REBEKAH_IMAGE:-rebekah:latest}"
   ephor_env=()
 fi
+# Mneme (session history) is opt-in too: REBEKAH_SMOKE_MNEME=1 enables it.
+smoke_mneme="${REBEKAH_SMOKE_MNEME:-0}"
+mneme_env=()
+if [[ "$smoke_mneme" == 1 ]]; then
+  mneme_env=(-e REBEKAH_MNEME_ENABLE=1)
+fi
 runtime="${CONTAINER_RUNTIME:-docker}"
 name="rebekah-smoke-$BASHPID"
 fixture="$(mktemp -d)"
@@ -53,6 +59,7 @@ chmod -R a+rwX "$fixture"
   -e REBEKAH_CHANGE_SET_ID=smoke-change-set \
   -e REBEKAH_ADMIN_PASSWORD=smoke-admin-pw \
   "${ephor_env[@]}" \
+  "${mneme_env[@]}" \
   "$image" >/dev/null
 
 for _ in $(seq 1 90); do
@@ -307,6 +314,50 @@ for _ in $(seq 1 90); do
         done
         exit 1'; then
         printf 'failed: OpenCode can read the MCP gate reviewer token\n' >&2
+        exit 1
+      fi
+    fi
+
+    history="$("$runtime" exec "$name" curl -sf --max-time 15 -H "Authorization: Bearer $gw_token" \
+      http://127.0.0.1:8080/api/v1/history/status)"
+    if [[ "$smoke_mneme" != 1 ]]; then
+      jq -e '.status == "disabled" and .enabled == false' >/dev/null <<<"$history"
+    else
+      # The gateway reaches Mneme's index through the bridge (an empty index
+      # still answers its status), and nothing else can.
+      if ! jq -e '.status == "ready" and .enabled == true and .schema == "rebekah.history.v1"' >/dev/null <<<"$history"; then
+        printf 'failed: the gateway could not read Mneme: %s\n' "$history" >&2
+        exit 1
+      fi
+      "$runtime" exec "$name" curl -sf --max-time 15 -H "Authorization: Bearer $gw_token" \
+        'http://127.0.0.1:8080/api/v1/history/sessions?limit=5' | jq -e '.status == "ready" and (.items | type) == "array"' >/dev/null
+      if [[ -n "$("$runtime" exec --user 10002:10002 "$name" bash -c \
+        'echo "{}" | timeout 5 rebekah-mcp-bridge connect /run/rebekah/mneme/mcp.sock' 2>/dev/null)" ]]; then
+        printf 'failed: OpenCode reached Mneme history directly\n' >&2
+        exit 1
+      fi
+      mneme_mode="$("$runtime" exec "$name" stat -c '%a:%u:%g' /var/lib/rebekah/mneme)"
+      [[ "$mneme_mode" == '750:10008:10008' ]]
+      pw_mode="$("$runtime" exec "$name" stat -c '%a:%u' /var/lib/rebekah/mneme/opencode-credential.json)"
+      [[ "$pw_mode" == '400:10008' ]]
+      if "$runtime" exec --user 10002:10002 "$name" ls /var/lib/rebekah/mneme >/dev/null 2>&1; then
+        printf 'failed: an agent UID can read the history index\n' >&2
+        exit 1
+      fi
+      # Mneme gets OpenCode's password as a file, never the gateway's secrets.
+      leaks="$("$runtime" exec "$name" bash -c '
+        seen=0
+        for p in /proc/[0-9]*; do
+          [ "${p#/proc/}" = "$$" ] && continue
+          case "$(tr "\0" " " < "$p/cmdline" 2>/dev/null)" in
+            "mneme collect"*|*"mcp-bridge.py serve /run/rebekah/mneme/"*)
+              seen=$((seen + 1))
+              grep -qaE "REBEKAH_GATEWAY_TOKEN|REBEKAH_ADMIN_PASSWORD|REBEKAH_DASH_PUSH_KEY|OPENCODE_SERVER_PASSWORD" "$p/environ" && echo leak ;;
+          esac
+        done
+        echo "seen=$seen"')"
+      if [[ "$leaks" == *leak* || "$leaks" != *"seen=2"* ]]; then
+        printf 'failed: Mneme process environment check (%s)\n' "$leaks" >&2
         exit 1
       fi
     fi
