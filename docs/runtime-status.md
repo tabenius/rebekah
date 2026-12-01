@@ -37,3 +37,9 @@ No image pins or running deployment are moved by these source changes. A built
 image must include the updated Sylvae/WeftMark sources before their endpoints or
 CLI wrappers are available there. Validate with the deployment contract's real
 container smoke test before moving a deployment pin.
+
+The local console bounds the system response and discards results from obsolete
+requests or authentication attempts. An optional runtime widget is supported
+when the verified operator bundle exports it; older images retain local
+diagnostics. No host control is added. The Dash projection is intentionally
+more restrictive than local diagnostic detail.

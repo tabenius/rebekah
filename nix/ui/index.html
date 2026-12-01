@@ -386,7 +386,7 @@
         const {done, value} = await reader.read();
         if (done) return text + decoder.decode();
         size += value.byteLength;
-        if (size > maximum) throw new Error("Agenda response exceeds its budget");
+        if (size > maximum) throw new Error("Response exceeds its byte budget");
         text += decoder.decode(value, {stream:true});
       }
     } catch (error) {
@@ -450,6 +450,7 @@
     const t = $("token").value.trim();
     if (t) token = t;                 // memory only until verified + consented
     const attempt = ++authAttempt;
+    resetRuntimeInventory();
     let r;
     try { r = await api("/api/info"); }
     catch (_) { r = {ok:false,status:0}; }
@@ -672,6 +673,7 @@
   // --- Private agenda: data-only, native scopes and editorial slices separated.
   let agendaData = null, selectedAgendaId = "", agendaRequest = 0;
   let agendaMount = null, operatorModule = null;
+  let runtimeMount = null, servicesRequest = 0;
 
   // Static same-origin code, only when the authenticated gateway reports a
   // complete, pinned bundle. Never fall back after an advertised bundle fails.
@@ -686,7 +688,14 @@
     }
     return operatorModule;
   }
+  function resetRuntimeInventory() {
+    servicesRequest += 1;
+    if (runtimeMount) { runtimeMount.unmount(); runtimeMount = null; }
+    $("tiles").textContent = "";
+    $("sysState").textContent = "◌ checking services…"; $("sysState").style.color = "";
+  }
   function resetOperatorViews() {
+    resetRuntimeInventory();
     agendaRequest += 1;
     agendaData = null; selectedAgendaId = "";
     if (agendaMount) { agendaMount.unmount(); agendaMount = null; }
@@ -1130,11 +1139,25 @@
   }
 
   async function loadServices() {
+    if (!info) return;
+    const connection = info, attempt = authAttempt;
+    resetRuntimeInventory();
+    const request = servicesRequest;
+    const current = () => request === servicesRequest && info === connection && attempt === authAttempt;
     const tiles = $("tiles");
-    const sys = await api("/api/v1/system");
-    const backends = (sys.ok && sys.data && sys.data.backends)
-      ? Object.keys(sys.data.backends)
-      : ((info && info.expose) || []);
+    let sys;
+    try { sys = await api("/api/v1/system", {maxBytes: 2 * 1024 * 1024}); }
+    catch (_) { sys = {ok:false,status:0}; }
+    if (!current()) return;
+    if (!sys.ok || !sys.data || sys.data.schema !== "rebekah.system.v1" ||
+        sys.data.source !== "rebekah-gateway" || !sys.data.backends ||
+        typeof sys.data.backends !== "object" || Array.isArray(sys.data.backends)) {
+      tiles.appendChild(el("div", "empty", "System inventory unavailable; host and backend state unknown."));
+      $("sysState").textContent = "○ System inventory unavailable";
+      $("sysState").style.color = "var(--warn)";
+      return;
+    }
+    const backends = Object.keys(sys.data.backends);
     // Where the opt-in Ephor integration stands; an older gateway sends no
     // state, only whether it is exposed.
     const ephor = (sys.ok && sys.data && sys.data.ephor) || {};
@@ -1142,19 +1165,41 @@
       || (ephor.exposed || backends.indexOf("ephor") >= 0 ? "enabled" : "absent");
     const ephorOptional = backends.indexOf("ephor") < 0;
     tiles.textContent = "";
-    if (sys.ok && sys.data) {
-      const runtime = sys.data.runtime || { status: "not-configured", summary: [] };
-      const tile = el("div", "tile optional");
-      tile.appendChild(el("div", "name", "Host inventory / Minotaur"));
-      tile.appendChild(el("div", "sub", "Snapshot: " + runtime.status));
-      const detail = document.createElement("details");
-      detail.appendChild(el("summary", "", "Components, containers, URLs and human workflows"));
-      detail.appendChild(el("pre", "", (runtime.summary || []).join("\n")));
-      detail.appendChild(el("pre", "", JSON.stringify(sys.data.workflows || {}, null, 2)));
-      detail.appendChild(el("pre", "", JSON.stringify(sys.data.urls || {}, null, 2)));
-      tile.appendChild(detail);
-      tiles.appendChild(tile);
-    }
+    const runtime = sys.data.runtime;
+    const tile = el("div", "tile optional");
+    tile.style.gridColumn = "1 / -1";
+    tile.appendChild(el("div", "name", "Host inventory / Minotaur"));
+    const status = el("div", "sub", "Snapshot: " + (runtime?.status || "unknown"));
+    tile.appendChild(status);
+    // Keep host-specific diagnostics local and separate from the shared mount.
+    const host = el("div");
+    host.id = "runtimeInventory";
+    tile.appendChild(host);
+    const detail = document.createElement("details");
+    detail.appendChild(el("summary", "", "Local diagnostics · components, containers, URLs and human workflows"));
+    detail.appendChild(el("pre", "", (Array.isArray(runtime?.summary) ? runtime.summary : []).join("\n")));
+    detail.appendChild(el("pre", "", JSON.stringify(sys.data.workflows || {}, null, 2)));
+    detail.appendChild(el("pre", "", JSON.stringify(sys.data.urls || {}, null, 2)));
+    tile.appendChild(detail);
+    tiles.appendChild(tile);
+    if (connection.operator_views === true) {
+      try {
+        const module = await sharedOperatorViews();
+        if (!current()) return;
+        // The existing reviewed pin predates this additive export. Do not
+        // change its pin or pretend it has a runtime widget.
+        if (typeof module.mountRuntimeInventory === "function") {
+          runtimeMount = module.mountRuntimeInventory(host);
+          runtimeMount.update(runtime);
+          status.textContent = "";
+        } else host.textContent = "Detailed host diagnostics below (older operator bundle).";
+      } catch (_) {
+        if (!current()) return;
+        if (runtimeMount) { runtimeMount.unmount(); runtimeMount = null; }
+        host.textContent = "Shared runtime view unavailable; local diagnostics below.";
+      }
+    } else host.textContent = "Detailed host diagnostics below.";
+    if (!current()) return;
     if (!backends.length) {
       tiles.appendChild(el("div", "empty", "No backends exposed."));
       setSysState("ready", 0);
@@ -1172,6 +1217,7 @@
       const remedy = el("div", "remedy", st.remedy); tile.appendChild(remedy);
       tiles.appendChild(tile);
       const apply = (key, status) => {
+        if (!current()) return;
         const meta = STATES[key];
         state.textContent = meta.sym + " " + meta.label
           + (key === "offline" && status ? " (" + status + ")" : "");
@@ -1249,6 +1295,7 @@
     if (focus) $("tab-" + name).focus();
     if (name === "agenda" && info) loadAgenda();
     if (name === "frog" && info) loadFrogBoard();
+    if (name === "services" && info) loadServices();
   }
   TABS.forEach((t) => {
     const tab = $("tab-" + t);

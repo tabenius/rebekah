@@ -13,6 +13,7 @@ try {
  page.on('request',r=>{if(r.url().includes('/ui/operator-views/operator-views.js'))moduleRequests.push(r.url())})
  await page.goto(origin+'/')
  assert.equal((await page.request.get(origin+'/api/v1/daily-agenda')).status(),401)
+ assert.equal((await page.request.get(origin+'/api/v1/system')).status(),401)
  assert.equal(await page.locator('#agendaEntry').isVisible(),false)
  async function connect(){
    await page.locator('#openAuth').click()
@@ -39,6 +40,25 @@ try {
  await connect()
  if(!real)assert.equal(await page.evaluate(()=>window.__operatorModuleLoads),1)
  assert.equal(moduleRequests.length,1)
+ await page.locator('#tab-services').click()
+ const hasRuntime=await page.evaluate(async()=>typeof (await import('/ui/operator-views/operator-views.js')).mountRuntimeInventory==='function')
+ if(!real)assert.equal(hasRuntime,true)
+ if(hasRuntime){
+   await page.waitForFunction(()=>document.querySelector('#runtimeInventory')?.shadowRoot?.textContent.includes('running'))
+ }else{
+   await page.getByText('Detailed host diagnostics below (older operator bundle).',{exact:true}).waitFor()
+ }
+ await page.locator('#tiles details summary').click()
+ await page.getByText('Private synthetic host diagnostics',{exact:true}).waitFor()
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
+ // Hold an authenticated system response, then sign out while it is in flight.
+ let enteredSystem,releaseSystem
+ const seenSystem=new Promise(r=>enteredSystem=r),holdSystem=new Promise(r=>releaseSystem=r)
+ await page.route('**/api/v1/system',async route=>{
+   const response=await route.fetch();enteredSystem();await holdSystem;await route.fulfill({response})
+ },{times:1})
+ await page.locator('#svcRefresh').click()
+ await seenSystem
  // Delay an already-authorized agenda response, then sign out.
  await page.locator('#tab-agenda').click()
  await page.waitForFunction(()=>!document.querySelector('#agendaRefresh').disabled)
@@ -53,11 +73,15 @@ try {
  assert.equal(await page.locator('#agendaBody').innerText(),'Connect to read the private agenda.')
  assert.equal(await page.evaluate(()=>document.querySelector('#frogBoard').shadowRoot.childNodes.length),0)
  const response=page.waitForResponse(r=>r.url().endsWith('/api/v1/daily-agenda'))
+ const systemResponse=page.waitForResponse(r=>r.url().endsWith('/api/v1/system'))
  release()
- await response
+ releaseSystem()
+ await Promise.all([response,systemResponse])
  await page.waitForTimeout(100)
  assert.equal(await page.locator('#agendaEntry').isVisible(),false)
  assert.equal(await page.locator('#agendaBody').innerText(),'Connect to read the private agenda.')
+ assert.equal(await page.locator('#tiles').innerText(),'')
+ assert.equal(await page.locator('#runtimeInventory').count(),0)
  await connect()
  if(!real)assert.equal(await page.evaluate(()=>window.__operatorModuleLoads),1)
  // Simulate a reconnect already in flight at signout. Its stale info response
