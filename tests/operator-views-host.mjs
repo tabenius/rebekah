@@ -51,6 +51,31 @@ try {
  await page.locator('#tiles details summary').click()
  await page.getByText('Private synthetic host diagnostics',{exact:true}).waitFor()
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
+ const preservation=page.locator('#preservationInventory')
+ await preservation.getByText('Observation: stale',{exact:true}).waitFor()
+ await preservation.getByText('git: incomplete',{exact:false}).waitFor()
+ await preservation.getByText('Mirror configured',{exact:true}).waitFor()
+ await preservation.getByText('missing chunks: 1',{exact:false}).waitFor()
+ await preservation.getByText('Local chunk accounting only; not digest verification, remote synchronization or recovery evidence.',{exact:true}).waitFor()
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
+ // The configured-but-unavailable report must not imply zero counts.
+ await page.route('**/api/v1/system',async route=>{
+   const response=await route.fetch(), data=await response.json()
+   data.preservation={schema:'rbq.preservation-observation.v1',status:'unavailable',observed_at:null,layers:[]}
+   await route.fulfill({response,json:data})
+ },{times:1})
+ await page.locator('#svcRefresh').click()
+ await preservation.getByText('Observation: unavailable',{exact:true}).waitFor()
+ assert.equal(await preservation.getByText('missing chunks:',{exact:false}).count(),0)
+ // Older/unconfigured gateways omit the entire preservation view.
+ await page.route('**/api/v1/system',async route=>{
+   const response=await route.fetch(), data=await response.json()
+   delete data.preservation
+   await route.fulfill({response,json:data})
+ },{times:1})
+ await page.locator('#svcRefresh').click()
+ await page.getByText('No backends exposed.',{exact:true}).waitFor()
+ assert.equal(await preservation.count(),0)
  // Hold an authenticated system response, then sign out while it is in flight.
  let enteredSystem,releaseSystem
  const seenSystem=new Promise(r=>enteredSystem=r),holdSystem=new Promise(r=>releaseSystem=r)
@@ -82,6 +107,7 @@ try {
  assert.equal(await page.locator('#agendaBody').innerText(),'Connect to read the private agenda.')
  assert.equal(await page.locator('#tiles').innerText(),'')
  assert.equal(await page.locator('#runtimeInventory').count(),0)
+ assert.equal(await page.locator('#preservationInventory').count(),0)
  await connect()
  if(!real)assert.equal(await page.evaluate(()=>window.__operatorModuleLoads),1)
  // Simulate a reconnect already in flight at signout. Its stale info response
