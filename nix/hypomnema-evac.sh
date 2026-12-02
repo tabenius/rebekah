@@ -1,54 +1,33 @@
 #!/bin/bash
+# rebekah-hypomnema-push: send a reviewed Hypomnema bundle to Dash.
+#
+# This is a thin wrapper around Mneme, the bundle's producer and verifier.
+# It never builds bundle JSON itself:
+#   1. `mneme evac verify` checks the bundle offline: byte integrity, strict
+#      parsing, every MVH referenced, and no UNREVIEWED DRAFT handoff.
+#   2. `mneme evac push` uploads it with the push credential read from a
+#      file, so the token never appears in argv or the environment of any
+#      child process.
+# Fails closed on a missing file, a world-readable credential, a failed
+# verification or a non-https endpoint.
+#
+# Usage: rebekah-hypomnema-push BUNDLE CREDENTIAL_FILE [ENDPOINT]
 set -euo pipefail
 
-# Hypomnema evacuation client for Rebekah
-# Pushes pre-staged handoff bundles to Dash over the connector push credential
+bundle="${1:-}"
+credential="${2:-}"
+endpoint="${3:-https://dash.ragbaz.cc/api/connector/hypomnema/push}"
 
-DASH_URL="${HYPNOMEMA_DASH_URL:-https://dash.ragbaz.cc}"
-CRED="${REBEKAH_CONNECTOR_PUSH_CREDENTIAL:-${HYPNOMEMA_PUSH_CREDENTIAL:-}}"
-BUNDLE_DIR="${HYPNOMEMA_BUNDLE_DIR:-/var/lib/rebekah/hypomnema}"
-BUNDLE_FILE="${HYPNOMEMA_BUNDLE_FILE:-$BUNDLE_DIR/evac.bundle.tar.gz}"
-MANIFEST_FILE="${HYPNOMEMA_MANIFEST_FILE:-$BUNDLE_DIR/bundle.json}"
+fail() { printf 'rebekah-hypomnema-push: %s\n' "$1" >&2; exit 1; }
 
-if [[ -z "$CRED" ]]; then
-  echo "hypomnema: no push credential configured" >&2
-  exit 1
-fi
-if [[ ! -f "$BUNDLE_FILE" ]]; then
-  echo "hypomnema: bundle not found: $BUNDLE_FILE" >&2
-  exit 1
-fi
-if [[ ! -f "$MANIFEST_FILE" ]]; then
-  echo "hypomnema: manifest not found: $MANIFEST_FILE" >&2
-  exit 1
-fi
+[[ -n "$bundle" && -n "$credential" ]] || fail "usage: rebekah-hypomnema-push BUNDLE CREDENTIAL_FILE [ENDPOINT]"
+command -v mneme >/dev/null 2>&1 || fail "mneme is not installed"
+[[ -f "$bundle" && ! -L "$bundle" ]] || fail "bundle is not a regular file: $bundle"
+[[ -f "$credential" && ! -L "$credential" ]] || fail "credential is not a regular file"
+mode="$(stat -c '%a' "$credential")"
+(( (8#$mode & 8#077) == 0 )) || fail "credential file must be owner-only (chmod 600)"
+[[ "$endpoint" == https://* ]] || fail "endpoint must be https"
 
-# Read manifest
-BUNDLE_ID="$(jq -r '.bundle_id // empty' "$MANIFEST_FILE")"
-NAME="$(jq -r '.name // "hypomnema-evac"' "$MANIFEST_FILE")"
-OBSERVED_AT="$(jq -r '.observed_at // empty' "$MANIFEST_FILE")"
-ITEMS_JSON="$(jq -c '.items // []' "$MANIFEST_FILE")"
-
-# Compute hashes
-BUNDLE_HASH="$(sha256sum "$BUNDLE_FILE" | awk '{print $1}')"
-B64="$(base64 -w0 "$BUNDLE_FILE")"
-
-# Build payload
-PAYLOAD="$(jq -cn \
-  --arg schema "hypomnema.bundle.v1" \
-  --arg bundle_id "$BUNDLE_ID" \
-  --arg name "$NAME" \
-  --argjson items "$ITEMS_JSON" \
-  --arg data "$B64" \
-  --arg content_type "application/gzip" \
-  --argjson observed_at "$( [[ -n "$OBSERVED_AT" && "$OBSERVED_AT" != "null" ]] && echo "$OBSERVED_AT" || echo null )" \
-  '{schema: $schema, bundle_id: $bundle_id, name: $name, observed_at: $observed_at, content_type: $content_type, items: $items, data: $data}')"
-
-curl --fail --silent --show-error \
-  --connect-timeout 10 --max-time 30 \
-  -H "Authorization: Bearer $CRED" \
-  -H "Content-Type: application/json" \
-  --data "$PAYLOAD" \
-  "$DASH_URL/api/connector/hypomnema/push"
-
-echo
+# Offline first: nothing is sent unless Mneme accepts the bundle.
+mneme evac verify --bundle "$bundle" >/dev/null || fail "bundle failed verification; nothing was sent"
+exec mneme evac push --bundle "$bundle" --credential-file "$credential" --endpoint "$endpoint"
