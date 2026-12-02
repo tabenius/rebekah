@@ -111,6 +111,71 @@ class TestInspector(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "media type"):
                 inspect(tmp)
 
+    def test_empty_and_nested_index_refused(self):
+        for kind in ("empty", "nested"):
+            with self.subTest(kind=kind), tempfile.TemporaryDirectory() as tmp:
+                publish(record(), tmp)
+                path = Path(tmp) / "index.json"
+                index = json.loads(path.read_text())
+                if kind == "empty":
+                    index["manifests"] = []
+                else:
+                    index["manifests"][0]["mediaType"] = "application/vnd.oci.image.index.v1+json"
+                path.write_text(json.dumps(index))
+                with self.assertRaises(ValueError):
+                    inspect(tmp)
+
+    def test_manifest_config_profile_is_explicit(self):
+        for kind in ("manifest", "config", "artifact-type", "subject-size"):
+            with self.subTest(kind=kind), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                digest = publish(record(), root)
+                index = json.loads((root / "index.json").read_text())
+                manifest = json.loads((root / "blobs/sha256" / digest[7:]).read_text())
+                if kind == "manifest":
+                    manifest["mediaType"] = "application/vnd.unsupported"
+                elif kind == "config":
+                    manifest["config"]["mediaType"] = "application/octet-stream"
+                elif kind == "artifact-type":
+                    manifest["artifactType"] = {}
+                else:
+                    manifest["subject"] = {"digest": "sha256:" + "f" * 64,
+                        "mediaType": "application/vnd.oci.image.manifest.v1+json",
+                        "size": 128 * 1024 * 1024 + 1}
+                self._replace_manifest(root, index, manifest)
+                with self.assertRaises(ValueError):
+                    inspect(tmp)
+
+    def test_metadata_special_files_refused(self):
+        import os
+        for name in ("oci-layout", "index.json"):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                publish(record(), root)
+                path = root / name
+                path.unlink()
+                os.mkfifo(path)
+                with self.assertRaisesRegex(ValueError, "unsafe"):
+                    inspect(root)
+
+    def test_aggregate_read_work_is_bounded(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            digest = publish(record(), root)
+            index = json.loads((root / "index.json").read_text())
+            manifest = json.loads((root / "blobs/sha256" / digest[7:]).read_text())
+            manifest["layers"] *= 4
+            self._replace_manifest(root, index, manifest)
+            # One payload fits, but repeating the reference is still read work.
+            limit = ((root / "index.json").stat().st_size
+                + (root / "oci-layout").stat().st_size
+                + index["manifests"][0]["size"]
+                + manifest["config"]["size"] + manifest["layers"][0]["size"])
+            with patch("oci_inspect.MAX_TOTAL", limit):
+                with self.assertRaisesRegex(ValueError, "aggregate"):
+                    inspect(root)
+
     def test_symlink_layout_root_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             actual = Path(tmp) / "actual"

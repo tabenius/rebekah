@@ -23,6 +23,16 @@ permissions:
   contents: read
 
 jobs:
+  local-oci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Python sources
+        run: python3 -m compileall -q tools/oci_handoff.py tools/oci_inspect.py tools/oci_registry_probe.py tools/oci_registry_acquire.py tools/test_oci_registry_probe.py tools/test_oci_registry_acquire.py tools/test_oci_handoff.py tools/test_oci_inspect.py
+      - name: Run OCI interoperability tests
+        run: python3 -m unittest discover -s tools -p 'test_oci*.py' -v
+
   offline-oci:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -31,11 +41,20 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Require authorized cross-repository read credential
+        env:
+          READ_TOKEN: ${{ secrets.READ_TOKEN }}
+        run: |
+          if [ -z "$READ_TOKEN" ]; then
+            echo "::error::READ_TOKEN is missing or unavailable to this workflow. Configure a read-only credential for Pieces, Mouseion and Artifacts."
+            exit 1
+          fi
       - name: Checkout Pieces (read-only)
         uses: actions/checkout@v4
         with:
           repository: tabenius/pieces.ragbaz
-          ref: feat/oci-inspection-consumer
+          ref: 035fea0fdd50a49bf58179d2bacc6d1f491ac97d
+          # Pieces #32 merged into main after all CI workflows passed.
           token: ${{ secrets.READ_TOKEN }}
           path: consumers/pieces.ragbaz
           persist-credentials: false
@@ -48,8 +67,18 @@ jobs:
           token: ${{ secrets.READ_TOKEN }}
           path: consumers/Mouseion
           persist-credentials: false
+      - name: Checkout Artifacts producer (read-only)
+        uses: actions/checkout@v4
+        with:
+          repository: tabenius/artifacts
+          ref: 1f8d7fdbc46f5f6993f14d876518e306812609e1
+          token: ${{ secrets.READ_TOKEN }}
+          path: consumers/artifacts
+          persist-credentials: false
       - name: Run cross-repository OCI consumer smoke test
         run: node tools/oci_consumer_e2e.mjs consumers/pieces.ragbaz consumers/Mouseion
+      - name: Qualify actual Artifacts producer against Rebekah and both consumers
+        run: node tools/oci_fleet_e2e.mjs consumers/artifacts consumers/pieces.ragbaz consumers/Mouseion
       - name: Probe external OCI manifest (manual, anonymous, read-only)
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.registry_origin != '' && inputs.repository != '' && inputs.digest != '' }}
         env:
@@ -86,7 +115,3 @@ jobs:
           path: ${{ runner.temp }}/oci-remote-report.json
           retention-days: 7
           if-no-files-found: error
-      - name: Validate Python sources
-        run: python3 -m compileall -q tools/oci_handoff.py tools/oci_inspect.py tools/oci_registry_probe.py tools/oci_registry_acquire.py tools/test_oci_registry_probe.py tools/test_oci_registry_acquire.py tools/test_oci_handoff.py tools/test_oci_inspect.py
-      - name: Run OCI interoperability tests
-        run: python3 -m unittest discover -s tools -p 'test_oci*.py' -v
