@@ -53,6 +53,8 @@ jobs:
         run: python3 tests/rebekah-ab.py
       - name: Test the MCP bridge
         run: bash tests/mcp-bridge.sh
+      - name: Test the Hypomnema push wrapper
+        run: bash tests/hypomnema-push.sh
       - name: Build image
         run: nix build .#image --print-build-logs
       - name: Load image

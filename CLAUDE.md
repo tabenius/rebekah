@@ -82,6 +82,10 @@ its bridge, which runs only with `REBEKAH_EPHOR_ENABLE=1`.
   session-history index (`REBEKAH_MNEME_ENABLE=1`, `start_mneme` in the
   entrypoint). The gateway serves `GET /api/v1/history/{status,sessions,search,messages}`
   (`v1_history`) from it through `rebekah-mcp-bridge`; see `docs/HISTORY.md`.
+- `nix/hypomnema-evac.sh` — `rebekah-hypomnema-push BUNDLE CREDENTIAL_FILE`:
+  sends a reviewed Hypomnema bundle to Dash only through Mneme (`mneme evac
+  verify`, then `mneme evac push --credential-file`). The token travels as an
+  owner-only file, never in argv or env. Guarded by `tests/hypomnema-push.sh`.
 - `tests/gateway-history.py` — those views against a fake Mneme MCP socket
   (bounded projection, validation, auth, never in the Dash push).
 - `deploy/podman/` — rootless Podman deployment: `rebekah-run` (the
