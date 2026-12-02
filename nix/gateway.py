@@ -147,6 +147,7 @@ class Config:
         self.runtime_snapshot = env.get("REBEKAH_RUNTIME_STATUS", env.get("RAGBAZ_RUNTIME_STATUS", "")).strip()
         # Explicit opt-in: this minimal observation may also be sent to linked Dash.
         self.preservation_dir = env.get("REBEKAH_PRESERVATION_DIR", "").strip()
+        self.ci_snapshot_dir = env.get("REBEKAH_CI_SNAPSHOT_DIR", "").strip()
         # Private, operator-selected read-only artifact directory; never scan the host.
         self.daily_agenda_dir = env.get("REBEKAH_DAILY_AGENDA_DIR", "").strip()
         # Mneme's history index (opt-in), reachable only through this socket,
@@ -817,6 +818,91 @@ def _agenda_file(directory, name, maximum=AGENDA_MAX_FILE):
     if len(raw) > maximum:
         raise ValueError("oversized agenda file")
     return raw
+
+
+
+def ci_snapshot(directory):
+    """Fixed host-owned report; never query a forge or disclose provider URLs."""
+    base = {"schema": "rebekah.ci-snapshot.v1", "source": "rebekah-gateway",
+            "status": "disabled" if not directory else "unavailable", "snapshot": None}
+    if not directory:
+        return base
+    name = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}")
+    workflow = re.compile(r"[A-Za-z0-9._-]{1,250}\.ya?ml")
+    commit = re.compile(r"[a-f0-9]{40}(?:[a-f0-9]{24})?")
+    def stamp(value):
+        if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?Z", value):
+            raise ValueError("timestamp")
+        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    def valid(pattern, value):
+        return isinstance(value, str) and pattern.fullmatch(value) is not None
+    try:
+        if not os.path.isabs(directory):
+            raise ValueError("directory")
+        report = json.loads(_agenda_file(directory, "ci-snapshot.json", 256 * 1024))
+        if report["schema"] != "ragbaz.ci.snapshot/1":
+            raise ValueError("schema")
+        start, end = stamp(report["started_at"]), stamp(report["observed_at"])
+        if start > end:
+            raise ValueError("time order")
+        if not isinstance(report["pairs"], list) or not 1 <= len(report["pairs"]) <= 16:
+            raise ValueError("pair count")
+        pairs, seen = [], set()
+        for item in report["pairs"]:
+            repo, work, requested = item["repository"], item["workflow"], item["commit"]
+            if not isinstance(repo, str) or len(repo.split("/")) != 2 or not all(valid(name, x) for x in repo.split("/")) or not valid(workflow, work) or not valid(commit, requested):
+                raise ValueError("identity")
+            identity = (repo, work, requested)
+            if identity in seen:
+                raise ValueError("duplicate")
+            seen.add(identity)
+            if not isinstance(item["observations"], list) or not 1 <= len(item["observations"]) <= 2:
+                raise ValueError("provider count")
+            observations, providers = [], set()
+            for obs in item["observations"]:
+                r = obs["repository"]
+                provider = r["forge"]
+                if (provider not in ("github", "fleet-forge") or provider in providers or
+                        not valid(name, r["owner"]) or not valid(name, r["name"]) or
+                        r["name"] != repo.split("/")[1] or
+                        (provider == "github" and r["owner"] + "/" + r["name"] != repo)):
+                    raise ValueError("provider identity")
+                providers.add(provider)
+                if obs["schema"] != "ragbaz.ci.run-observation/1" or obs["workflow"] != work or obs["commit"] != requested or not start <= stamp(obs["observed_at"]) <= end:
+                    raise ValueError("observation binding")
+                state = obs["availability"]
+                if state not in ("available", "missing", "unsupported", "unavailable"):
+                    raise ValueError("availability")
+                out = {"schema": obs["schema"], "repository": {k: r[k] for k in ("forge", "owner", "name")},
+                       "workflow": work, "commit": requested, "observed_at": obs["observed_at"], "availability": state}
+                if state == "available":
+                    run = obs["run"]
+                    status = run["status"]
+                    if not valid(re.compile(r"[0-9]{1,64}"), run["id"]) or not valid(commit, run["commit"]) or status not in ("queued", "in_progress", "completed", "waiting", "pending", "requested", "unknown"):
+                        raise ValueError("run")
+                    out["run"] = {k: run[k] for k in ("id", "status", "commit")}
+                    if status == "completed":
+                        conclusion = run["conclusion"]
+                        if conclusion not in ("passed", "failed", "cancelled", "skipped", "neutral", "action_required", "stale", "timed_out", "startup_failure", "unknown"):
+                            raise ValueError("conclusion")
+                        out["run"]["conclusion"] = conclusion
+                    elif "conclusion" in run:
+                        raise ValueError("premature conclusion")
+                else:
+                    if "run" in obs:
+                        raise ValueError("unavailable run")
+                    out["reason"] = "provider observation " + state
+                observations.append(out)
+            if "github" not in providers:
+                raise ValueError("missing source")
+            pairs.append({"repository": repo, "workflow": work, "commit": requested, "observations": observations})
+        age = (datetime.now(timezone.utc) - end).total_seconds()
+        base["status"] = "clock-skew" if age < -30 else "stale" if age > 300 else "current"
+        base["snapshot"] = {"schema": report["schema"], "started_at": report["started_at"],
+                            "observed_at": report["observed_at"], "pairs": pairs}
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError, OverflowError):
+        pass
+    return base
 
 
 def _agenda_text(value, maximum=12000):
@@ -2152,6 +2238,14 @@ def make_handler(cfg, auth):
                 return
             self._json(200, v1_oversight(cfg))
 
+        def _serve_v1_ci_snapshot(self):
+            if self._authed() is None:
+                return
+            if self.command not in ("GET", "HEAD"):
+                self._fail(405, "read only")
+                return
+            self._json(200, ci_snapshot(cfg.ci_snapshot_dir))
+
         def _serve_v1_daily_agenda(self):
             if self._authed() is None:
                 return
@@ -2422,6 +2516,9 @@ def make_handler(cfg, auth):
                 return
             if raw_path in ("/api/v1/oversight", "/api/v1/oversight/"):
                 self._serve_v1_oversight()
+                return
+            if raw_path in ("/api/v1/ci-snapshot", "/api/v1/ci-snapshot/"):
+                self._serve_v1_ci_snapshot()
                 return
             if raw_path in ("/api/v1/daily-agenda", "/api/v1/daily-agenda/"):
                 self._serve_v1_daily_agenda()
