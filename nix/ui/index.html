@@ -159,6 +159,7 @@
 </style>
 <style>
 </style>
+<link rel="stylesheet" href="/ui/fleet-widget/fleet-widget.css">
 </head>
 <body>
 <a href="#main" class="skip">Skip to main content</a>
@@ -263,6 +264,9 @@
       <button id="svcRefresh" class="ghost">Refresh</button>
     </div>
     <div class="tiles" id="tiles"></div>
+    <h3>Fleet CI &amp; artifacts</h3>
+    <button id="fleetOpen" class="ghost" type="button">Inspect local reports</button>
+    <div id="fleetReports"></div>
   </section>
 
   <section id="panel-console" class="hidden" role="tabpanel" aria-labelledby="tab-console" tabindex="0">
@@ -757,7 +761,27 @@
     $("tiles").textContent = "";
     $("sysState").textContent = "◌ checking services…"; $("sysState").style.color = "";
   }
+  let fleetCleanup = null, fleetGeneration = 0;
+  function resetFleetReports() {
+    fleetGeneration++;
+    if (fleetCleanup) fleetCleanup();
+    fleetCleanup = null;
+    $("fleetReports").replaceChildren();
+  }
+  $("fleetOpen").addEventListener("click", async () => {
+    if (!info) return;
+    resetFleetReports();
+    const generation = fleetGeneration, connection = info;
+    try {
+      const module = await import("/ui/fleet-widget/fleet-file-picker.js");
+      if (generation !== fleetGeneration || info !== connection) return;
+      fleetCleanup = module.mountFleetFilePicker($("fleetReports"));
+    } catch (_) {
+      if (generation === fleetGeneration) $("fleetReports").textContent = "Local fleet widget unavailable.";
+    }
+  });
   function resetOperatorViews() {
+    resetFleetReports();
     resetRuntimeInventory();
     agendaRequest += 1;
     agendaData = null; selectedAgendaId = "";
@@ -1349,6 +1373,7 @@
     return TABS.filter((t) => !$("tab-" + t).classList.contains("hidden"));
   }
   function selectTab(name, focus) {
+    if (name !== 'services') resetFleetReports();
     TABS.forEach((t) => {
       const selected = t === name;
       $("tab-" + t).setAttribute("aria-selected", String(selected));

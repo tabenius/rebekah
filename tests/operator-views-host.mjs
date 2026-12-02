@@ -51,6 +51,33 @@ try {
  await page.locator('#tiles details summary').click()
  await page.getByText('Private synthetic host diagnostics',{exact:true}).waitFor()
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
+ // Real same-origin fleet widget, with untrusted local JSON and no uploads.
+ await page.locator('#fleetOpen').click()
+ const fleet=page.locator('#fleetReports')
+ await fleet.locator('input[type=file]').waitFor()
+ const commit='a'.repeat(40)
+ const report={schema:'ragbaz.ci.run-observation/1',repository:{forge:'github',owner:'fixture',name:'repo'},workflow:'Literal <script>fleet</script>',availability:'available',observed_at:'2026-12-01T22:00:00Z',commit,run:{id:'1',status:'completed',commit:'b'.repeat(40),conclusion:'passed',web_url:'https://example.invalid/?secret=hidden'}}
+ await fleet.locator('input[type=file]').setInputFiles({name:'run.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(report))})
+ await fleet.getByText('Literal <script>fleet</script>',{exact:true}).waitFor()
+ assert.equal(await fleet.locator('script').count(),0)
+ assert.match(await fleet.innerText(),/Commit match\s+different/)
+ assert.doesNotMatch(await fleet.innerText(),/secret=hidden/)
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
+ await fleet.getByRole('button',{name:'Clear reports'}).click()
+ assert.equal(await fleet.locator('article').count(),0)
+ // Hold a selected file's asynchronous read, leave System, and ensure the
+ // detached widget cannot recreate private content in the new view.
+ await page.evaluate(()=>{
+   const original=File.prototype.text
+   File.prototype.text=function(){const file=this;return new Promise(resolve=>{window.__releaseFleet=()=>resolve(original.call(file))})}
+ })
+ await fleet.locator('input[type=file]').setInputFiles({name:'delayed.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(report))})
+ await page.waitForFunction(()=>typeof window.__releaseFleet==='function')
+ await page.locator('#tab-frog').click()
+ await page.evaluate(()=>window.__releaseFleet())
+ await page.locator('#tab-services').click()
+ assert.equal(await fleet.locator('article').count(),0)
+ assert.equal(await fleet.locator('input').count(),0)
  // Hold an authenticated system response, then sign out while it is in flight.
  let enteredSystem,releaseSystem
  const seenSystem=new Promise(r=>enteredSystem=r),holdSystem=new Promise(r=>releaseSystem=r)
@@ -81,6 +108,7 @@ try {
  assert.equal(await page.locator('#agendaEntry').isVisible(),false)
  assert.equal(await page.locator('#agendaBody').innerText(),'Connect to read the private agenda.')
  assert.equal(await page.locator('#tiles').innerText(),'')
+ assert.equal(await page.locator('#fleetReports').innerText(),'')
  assert.equal(await page.locator('#runtimeInventory').count(),0)
  await connect()
  if(!real)assert.equal(await page.evaluate(()=>window.__operatorModuleLoads),1)
