@@ -14,6 +14,7 @@ try {
  await page.goto(origin+'/')
  assert.equal((await page.request.get(origin+'/api/v1/daily-agenda')).status(),401)
  assert.equal((await page.request.get(origin+'/api/v1/system')).status(),401)
+ assert.equal((await page.request.get(origin+'/api/v1/ci-snapshot')).status(),401)
  assert.equal(await page.locator('#agendaEntry').isVisible(),false)
  async function connect(){
    await page.locator('#openAuth').click()
@@ -78,6 +79,24 @@ try {
  await page.locator('#tab-services').click()
  assert.equal(await fleet.locator('article').count(),0)
  assert.equal(await fleet.locator('input').count(),0)
+ await page.locator('#fleetRefresh').click()
+ await fleet.getByText('Exact-commit CI comparison',{exact:true}).waitFor()
+ await fleet.getByText('commit mismatch',{exact:true}).waitFor()
+ await fleet.getByRole('button',{name:'Prepare portable Markdoc'}).click()
+ assert.match(await fleet.locator('textarea').inputValue(),/ragbaz.document\/1/)
+ let enteredCI,releaseCI
+ const seenCI=new Promise(r=>enteredCI=r),holdCI=new Promise(r=>releaseCI=r)
+ await page.route('**/api/v1/ci-snapshot',async route=>{
+   const response=await route.fetch();enteredCI();await holdCI;await route.fulfill({response})
+ },{times:1})
+ await page.locator('#fleetRefresh').click()
+ await seenCI
+ await page.locator('#tab-frog').click()
+ const ciResponse=page.waitForResponse(r=>r.url().endsWith('/api/v1/ci-snapshot'))
+ releaseCI()
+ await ciResponse
+ await page.locator('#tab-services').click()
+ assert.equal(await fleet.innerText(),'')
  // Hold an authenticated system response, then sign out while it is in flight.
  let enteredSystem,releaseSystem
  const seenSystem=new Promise(r=>enteredSystem=r),holdSystem=new Promise(r=>releaseSystem=r)

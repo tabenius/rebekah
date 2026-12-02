@@ -109,6 +109,15 @@ if [[ -n "${REBEKAH_PRESERVATION_HOST_DIR:-}" ]]; then
   args+=(--mount "type=bind,src=$preservation_dir,dst=/run/rbq-preservation,ro")
   args+=(--env "REBEKAH_PRESERVATION_DIR=/run/rbq-preservation")
 fi
+if [[ -n "${REBEKAH_CI_SNAPSHOT_HOST_DIR:-}" ]]; then
+  ci_dir="$REBEKAH_CI_SNAPSHOT_HOST_DIR"
+  if [[ ! -d "$ci_dir" || "$ci_dir" != /* || "$ci_dir" == *,* || "$(basename "$ci_dir")" != fleet-ci-snapshot ]]; then
+    printf 'rebekah-run: use a dedicated absolute directory named fleet-ci-snapshot, without comma\n' >&2
+    exit 1
+  fi
+  args+=(--mount "type=bind,src=$ci_dir,dst=/run/fleet-ci-snapshot,ro")
+  args+=(--env "REBEKAH_CI_SNAPSHOT_DIR=/run/fleet-ci-snapshot")
+fi
 if [[ -n "${REBEKAH_DAILY_AGENDA_HOST_DIR:-}" ]]; then
   agenda_dir="$REBEKAH_DAILY_AGENDA_HOST_DIR"
   if [[ ! -d "$agenda_dir" || "$agenda_dir" != /* || "$agenda_dir" == *,* ]]; then

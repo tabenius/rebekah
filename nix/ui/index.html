@@ -159,7 +159,7 @@
 </style>
 <style>
 </style>
-<link rel="stylesheet" href="/ui/fleet-widget/fleet-widget.css">
+<link rel="stylesheet" href="/ui/fleet-v2/widgets/fleet-widget.css">
 </head>
 <body>
 <a href="#main" class="skip">Skip to main content</a>
@@ -265,7 +265,7 @@
     </div>
     <div class="tiles" id="tiles"></div>
     <h3>Fleet CI &amp; artifacts</h3>
-    <button id="fleetOpen" class="ghost" type="button">Inspect local reports</button>
+    <div class="rowbar"><button id="fleetOpen" class="ghost" type="button">Inspect local reports</button><button id="fleetRefresh" class="ghost" type="button">Read host CI snapshot</button></div>
     <div id="fleetReports"></div>
   </section>
 
@@ -773,11 +773,33 @@
     resetFleetReports();
     const generation = fleetGeneration, connection = info;
     try {
-      const module = await import("/ui/fleet-widget/fleet-file-picker.js");
+      const module = await import("/ui/fleet-v2/widgets/fleet-dashboard-widget.js");
       if (generation !== fleetGeneration || info !== connection) return;
-      fleetCleanup = module.mountFleetFilePicker($("fleetReports"));
+      fleetCleanup = module.mountFleetDashboardPicker($("fleetReports"));
     } catch (_) {
       if (generation === fleetGeneration) $("fleetReports").textContent = "Local fleet widget unavailable.";
+    }
+  });
+  $("fleetRefresh").addEventListener("click", async () => {
+    if (!info) return;
+    resetFleetReports();
+    const generation = fleetGeneration, connection = info;
+    const current = () => generation === fleetGeneration && info === connection;
+    $("fleetReports").textContent = "Reading authorized host snapshot…";
+    try {
+      const r = await api("/api/v1/ci-snapshot", {maxBytes: 384 * 1024});
+      if (!current()) return;
+      if (!r.ok || r.data?.schema !== "rebekah.ci-snapshot.v1" || r.data?.source !== "rebekah-gateway")
+        throw Error("snapshot response");
+      if (!r.data.snapshot) {
+        $("fleetReports").textContent = r.data.status === "disabled" ? "Host CI collection not configured." : "Host CI snapshot unavailable.";
+        return;
+      }
+      const module = await import("/ui/fleet-v2/widgets/fleet-dashboard-widget.js");
+      if (!current()) return;
+      fleetCleanup = module.mountFleetDashboard($("fleetReports"), [r.data.snapshot]);
+    } catch (_) {
+      if (current()) $("fleetReports").textContent = "Host CI snapshot unavailable; no run outcome inferred.";
     }
   });
   function resetOperatorViews() {
