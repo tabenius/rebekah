@@ -23,6 +23,16 @@
       --priority-p0: #8fbc6a; --priority-p1: #d9b44a; --priority-p2: #8fb8d4; --priority-p3: #a39a8b;
     }
   }
+  :root[data-ragbaz-theme="explorer"] {
+    --bg: var(--ragbaz-theme-bg); --panel: var(--ragbaz-theme-surface); --ink: var(--ragbaz-theme-ink);
+    --muted: var(--ragbaz-theme-muted); --line: var(--ragbaz-theme-edge); --accent: var(--ragbaz-theme-accent);
+    --accent-ink: var(--ragbaz-theme-accent-ink); --chip: var(--ragbaz-theme-raised);
+    --ok: var(--ragbaz-theme-good); --warn: var(--ragbaz-theme-accent); --bad: var(--ragbaz-theme-danger);
+    --priority-p0: var(--ok); --priority-p1: var(--warn); --priority-p2: var(--ragbaz-active-ink); --priority-p3: var(--muted);
+    --lane-backlog: var(--muted); --lane-active: var(--ragbaz-active-ink); --lane-review: var(--warn);
+    --lane-ready: var(--ok); --lane-done: var(--muted);
+  }
+  .theme-picker { display: flex; align-items: center; gap: .45rem; }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans);
     font-size: 14px; line-height: 1.45; }
@@ -160,12 +170,19 @@
 <style>
 </style>
 <link rel="stylesheet" href="/ui/fleet-widget/fleet-widget.css">
+<link rel="stylesheet" href="/ui/fleet-widget/operator-theme.css">
 </head>
 <body>
 <a href="#main" class="skip">Skip to main content</a>
 <header>
   <span class="brand">Rebekah <small>governed agentic runtime</small></span>
   <span class="grow"></span>
+  <label class="theme-picker">Theme
+    <select id="themePicker">
+      <option value="original">Original</option>
+      <option value="explorer">Explorer</option>
+    </select>
+  </label>
   <div class="authbar" id="authbar">
     <span class="status" id="conn" role="status" aria-live="polite"><span class="dot" id="dot"></span><span id="connText">not connected</span></span>
     <button id="openAuth">Connect</button>
@@ -335,6 +352,20 @@
   let info = null, boardTimer = null, authCfg = null, authAttempt = 0;
 
   const $ = (id) => document.getElementById(id);
+  const themePicker = $("themePicker");
+  const themeKey = "rebekah.operator.theme.v1";
+  function applyTheme() {
+    if (themePicker.value === "explorer") document.documentElement.dataset.ragbazTheme = "explorer";
+    else delete document.documentElement.dataset.ragbazTheme;
+  }
+  try {
+    themePicker.value = localStorage.getItem(themeKey) === "explorer" ? "explorer" : "original";
+  } catch {}
+  applyTheme();
+  themePicker.addEventListener("change", () => {
+    applyTheme();
+    try { localStorage.setItem(themeKey, themePicker.value); } catch {}
+  });
   const el = (tag, cls, text) => {
     const n = document.createElement(tag);
     if (cls) n.className = cls;
