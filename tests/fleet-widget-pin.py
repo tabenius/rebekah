@@ -11,7 +11,7 @@ class PinTests(unittest.TestCase):
         pin = json.loads((directory / "PIN.json").read_text())
         self.assertEqual(pin["repository"], "tabenius/ragbaz-common")
         self.assertRegex(pin["commit"], r"^[a-f0-9]{40}$")
-        self.assertEqual(set(pin["files"]), {"LICENSE", "fleet-file-picker.js", "fleet-observations.js", "fleet-widget.css", "fleet-widget.js"})
+        self.assertEqual(set(pin["files"]), {"LICENSE", "fleet-file-picker.js", "fleet-observations.js", "fleet-widget.css", "fleet-widget.js", "operator-theme.css"})
         for name, digest in pin["files"].items():
             data = (directory / name).read_bytes()
             self.assertEqual(hashlib.sha1(f"blob {len(data)}\0".encode() + data).hexdigest(), digest, name)
