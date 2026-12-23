@@ -89,3 +89,33 @@ it intentionally retains the older display until a successful Dash build and
 reviewed receipt can be adopted. The host browser fixture covers the additive
 mount and the old pin, plus a delayed authenticated system response after logout.
 No change to the pinned bundle or deployment is included.
+
+## Preservation host and verified artifact import
+
+Dash #53 merged at 071c2dfd6094d0884dc9aa8150918258fa8226fd. Its main
+CI run 46583896543 passed all four jobs. The exact Actions artifact
+15455852190 was checked against archive SHA-256
+`f4335dbd62eef1003d86fced83899130f1b1d5b30a431736ae48640349856302`;
+its module is 481074 bytes with SHA-256
+`a9fccbba5a78373d26347e170901d7ed026df1dceb825fc53b33338dd2011111`.
+The host supports both additive inventory exports and clears them with the
+same request/session boundary. Until the checked-in bytes are replaced,
+older pins display a conservative local fallback. The host fixture exercises
+both paths. To adopt the downloaded, reviewed archive from an authorized
+workstation, run:
+
+```sh
+python3 tools/import-operator-artifact.py /path/to/operator-views-071c2dfd.zip \
+  --commit 071c2dfd6094d0884dc9aa8150918258fa8226fd \
+  --archive-sha256 f4335dbd62eef1003d86fced83899130f1b1d5b30a431736ae48640349856302
+python3 tests/operator-views.py
+PLAYWRIGHT_MODULE=/absolute/path/to/playwright-core/index.mjs python3 tests/operator-views-host.py
+```
+
+Check the entire Actions run and trusted artifact digest before import. The
+importer does not fetch, execute JavaScript, create a token, commit or deploy.
+It checks archive and receipt integrity, refuses additional or oversized
+entries, and stages the bytes, receipt and pin together (pin last). Review
+and commit all three files in one change, only after the real browser fixture
+passes. The public consumer receives only the explicitly reviewed static
+asset, not the private producer source or credentials.

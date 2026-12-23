@@ -45,10 +45,14 @@ jobs:
         run: python3 tests/operator-views.py
       - name: Test the preservation observation
         run: python3 tests/preservation-observation.py
+      - name: CI snapshot boundary
+        run: python3 tests/ci-snapshot.py
       - name: Test the published binaries view
         run: python3 tests/binaries-view.py
       - name: Test the Change Set / task correlation spine
         run: python3 tests/correlation-spine.py
+      - name: Test the forge secret plumbing
+        run: python3 tests/forge-secret.py
       - name: Test deployment rollback and promotion
         run: python3 tests/rebekah-ab.py
       - name: Test the MCP bridge
@@ -85,6 +89,7 @@ jobs:
         run: |
           python3 tests/operator-views.py
           python3 tests/fleet-widget-pin.py
+          python3 tests/import-operator-artifact.py
           PLAYWRIGHT_MODULE="$RUNNER_TEMP/operator-browser/node_modules/playwright-core/index.mjs" python3 tests/operator-views-host.py
 
   # The opt-in Ephor image. ephor-src is the private tabenius/BAZ.AI-governance
