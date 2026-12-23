@@ -32,6 +32,8 @@
     --lane-backlog: var(--muted); --lane-active: var(--ragbaz-active-ink); --lane-review: var(--warn);
     --lane-ready: var(--ok); --lane-done: var(--muted);
   }
+  [dir="rtl"] :is(code, pre, .id, #cPath, #cBody, #olName) { direction: ltr; unicode-bidi: isolate; }
+  @media (max-width: 640px) { header { flex-wrap: wrap; } .theme-picker select { max-width: 9rem; } .authbar { flex-wrap: wrap; } }
   .theme-picker { display: flex; align-items: center; gap: .45rem; }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans);
@@ -40,7 +42,7 @@
     background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap;
     position: sticky; top: 0; z-index: 5; }
   .brand { font-weight: 700; font-size: 17px; letter-spacing: .2px; }
-  .brand small { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 8px; }
+  .brand small { font-weight: 400; color: var(--muted); font-size: 12px; margin-inline-start: 8px; }
   .grow { flex: 1 1 auto; }
   .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted);
     display: inline-block; vertical-align: middle; margin-right: 6px; }
@@ -142,9 +144,9 @@
   .optional { border-style: dashed; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after {
     scroll-behavior: auto !important; transition: none !important; animation: none !important; } }
-  .skip { position: absolute; left: -9999px; top: 0; z-index: 10; background: var(--accent);
+  .skip { position: absolute; inset-inline-start: -9999px; top: 0; z-index: 10; background: var(--accent);
     color: #fff; padding: 8px 12px; border-radius: 0 0 var(--radius) 0; }
-  .skip:focus { left: 0; }
+  .skip:focus { inset-inline-start: 0; }
   .remember { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12.5px; color: var(--muted); }
   .remember input { width: auto; }
   .agenda-entry { display: flex; justify-content: space-between; gap: 16px; align-items: center; margin-bottom: 16px; }
@@ -177,6 +179,9 @@
 <header>
   <span class="brand">Rebekah <small>governed agentic runtime</small></span>
   <span class="grow"></span>
+  <label class="theme-picker hidden" id="langLabel"><span id="langName">Language</span>
+    <select id="langPicker"></select>
+  </label>
   <label class="theme-picker">Theme
     <select id="themePicker">
       <option value="original">Original</option>
@@ -229,6 +234,7 @@
 <main id="main">
   <div class="banner hidden" id="demoBanner">Demo preview — showing sample data. Open this
     page through a running <code class="k">rebekah-gateway</code> and connect with a token to see live state.</div>
+  <p class="status hidden" id="langNote"></p>
   <div class="banner hidden" id="err" role="alert" aria-live="assertive"></div>
 
   <div class="tabs" role="tablist" aria-label="Rebekah console">
@@ -266,7 +272,7 @@
 
   <section id="panel-frog" class="hidden" role="tabpanel" aria-labelledby="tab-frog" tabindex="0">
     <p class="status" id="frogStatus" role="status" aria-live="polite">Frog is an optional live source, not the WeftMark evidence board. Read-only.</p>
-    <div id="frogBoard" aria-label="Frog tasks"></div>
+    <div id="frogBoard" lang="en" dir="ltr" aria-label="Frog tasks"></div>
   </section>
   <section id="panel-agenda" class="hidden" role="tabpanel" aria-labelledby="tab-agenda" tabindex="0">
     <div class="rowbar"><h2>Daily Agenda</h2><span class="grow"></span><button id="agendaRefresh" type="button" class="ghost">Reload latest</button></div>
@@ -276,14 +282,14 @@
 
   <section id="panel-services" class="hidden" role="tabpanel" aria-labelledby="tab-services" tabindex="0">
     <div class="rowbar">
-      <div class="state" id="sysState" role="status" aria-live="polite">◌ checking services…</div>
+      <div class="state" id="sysState" role="status" aria-live="polite">◌ …</div>
       <span class="grow"></span>
       <button id="svcRefresh" class="ghost">Refresh</button>
     </div>
     <div class="tiles" id="tiles"></div>
     <h3>Fleet CI &amp; artifacts</h3>
     <div class="rowbar"><button id="fleetOpen" class="ghost" type="button">Inspect local reports</button><button id="fleetRefresh" class="ghost" type="button">Read host CI snapshot</button></div>
-    <div id="fleetReports"></div>
+    <div id="fleetReports" lang="en" dir="ltr"></div>
   </section>
 
   <section id="panel-console" class="hidden" role="tabpanel" aria-labelledby="tab-console" tabindex="0">
@@ -372,6 +378,98 @@
     if (text != null) n.textContent = text;
     return n;
   };
+
+  // --- Language -------------------------------------------------------------
+  // The list and the way a language is chosen are shared by all RAGBAZ sites
+  // (languages/languages.js, pinned from ragbaz-common). Texts are English
+  // here; languages/<code>.json holds the others, keyed by the English text,
+  // and tests/console-languages.py fails when one is missing. The page's own
+  // markup is collected once, before any backend data is shown, so only our
+  // texts are ever looked up. Values a backend sends, and the shared operator
+  // widgets, are shown as they are.
+  let texts = {}, languages = null, chosen = "en";
+  const TRANSLATED = ["sv", "fi", "ar", "fr", "zh", "ru", "es", "de"];
+  // Mark a text that is looked up later, where it is shown.
+  const say = (en) => en;
+  const tr = (en, values) => {
+    const text = Object.hasOwn(texts, en) ? texts[en] : en;
+    return values ? text.replace(/\{(\w+)\}/g, (whole, name) => !Object.hasOwn(values, name) ? whole
+      : document.documentElement.dir === "rtl" ? "\u2068" + values[name] + "\u2069" : String(values[name])) : text;
+  };
+  const LANE_NAME = { backlog: say("backlog"), active: say("active"), review: say("review"), ready: say("ready"), done: say("done") };
+  const laneName = (lane) => Object.hasOwn(LANE_NAME, lane) ? tr(LANE_NAME[lane]) : String(lane);
+  const markup = [];
+  (function collect(node) {
+    for (const name of ["placeholder", "aria-label"]) {
+      const en = node.getAttribute(name);
+      if (en) markup.push(() => node.setAttribute(name, tr(en)));
+    }
+    for (const child of node.childNodes) {
+      if (child.nodeType === Node.ELEMENT_NODE) { if (!["SCRIPT", "STYLE", "CODE"].includes(child.tagName)) collect(child); }
+      else if (child.nodeType === Node.TEXT_NODE) {
+        const [, before, en, after] = child.data.match(/^(\s*)([\s\S]*?)(\s*)$/), key = en.replace(/\s+/g, " ");
+        if (/[A-Za-z]{2}/.test(key)) markup.push(() => { child.data = before + tr(key) + after; });
+      }
+    }
+  })(document.body);
+
+  async function showLanguage(code) {
+    chosen = code;
+    const shown = languages.fallbackChain(code, ["en", ...TRANSLATED])[0] || "en";
+    let next = {};
+    if (shown !== "en") {
+      const res = await fetch("/ui/languages/" + shown + ".json");
+      if (!res.ok) throw new Error("Language texts unavailable");
+      next = await res.json();
+    }
+    if (chosen !== code) return;        // another choice was made meanwhile
+    texts = next;
+    document.documentElement.lang = shown;
+    document.documentElement.dir = languages.languageOf(shown).dir;
+    markup.forEach((apply) => apply());
+    const picker = $("langPicker");
+    picker.replaceChildren(...languages.pickerGroups(["en", ...TRANSLATED], shown).map((group) => {
+      const g = document.createElement("optgroup"); g.label = group.label;
+      group.languages.forEach((l) => {
+        const o = el("option", "", l.label + (l.available ? "" : " *")); o.value = l.code; o.lang = l.code; o.dir = l.dir;
+        g.appendChild(o);
+      });
+      return g;
+    }));
+    picker.value = code;
+    $("langNote").classList.toggle("hidden", shown === "en" && code === "en");
+    $("langNote").textContent = code === shown
+      ? tr("These texts are machine-translated and have not been reviewed. If something is unclear, the English text applies.")
+      : tr("No texts in this language yet. Shown in {language}.", {language: languages.languageOf(shown).name});
+    [...$("laneFilter").options].forEach((o) => { if (o.value) o.textContent = laneName(o.value); });
+    if (authCfg) $("authPosture").textContent = connectionPosture();
+    if (info) refreshTexts(); else setConnected(false);
+  }
+  // Show live data again in the new language, without a reload: the bearer
+  // token may exist only in memory.
+  function refreshTexts() {
+    setConnected(true);
+    loadSession(); loadAttention(); loadServices(); setupProductTabs();
+    if (lastBoardData) renderBoard(lastBoardData);
+    if (exposed("frog")) loadFrogBoard();
+    loadAgenda();
+  }
+  async function startLanguages() {
+    if (location.protocol === "file:") return;   // the demo file stands alone, in English
+    try { languages = await import("/ui/languages/languages.js"); } catch (_) { return; }
+    let stored = null;
+    try { stored = localStorage.getItem(languages.STORAGE_KEY); } catch (_) {}
+    const keep = (code) => { try { localStorage.setItem(languages.STORAGE_KEY, code); } catch (_) {} };
+    const choice = languages.chooseLanguage({ url: location.href, stored, browser: navigator.languages, available: ["en", ...TRANSLATED] });
+    if (choice.source === "url") keep(choice.code);
+    $("langPicker").addEventListener("change", (e) => {
+      keep(e.target.value);
+      showLanguage(e.target.value).catch(() => showErr(tr("The language could not be loaded. Try again.")));
+    });
+    $("langLabel").classList.remove("hidden");
+    await showLanguage(choice.code).catch(() => showLanguage("en"));
+  }
+
   const showErr = (msg) => {
     const b = $("err");
     if (!msg) { b.classList.add("hidden"); return; }
@@ -396,18 +494,18 @@
   // Explain the connection posture (local / LAN TLS / OIDC) at the decision
   // point, per §5.1.
   function connectionPosture() {
-    if (DEMO) return "Demo preview — no live gateway is connected.";
+    if (DEMO) return tr("Demo preview — no live gateway is connected.");
     const h = location.hostname;
     const loopback = h === "localhost" || h === "127.0.0.1" || h === "::1" || h === "";
     const methods = [];
-    if (authCfg && authCfg.password) methods.push("username + password");
-    if (authCfg && authCfg.token_auth) methods.push("a bearer token");
+    if (authCfg && authCfg.password) methods.push(tr("username and password"));
+    if (authCfg && authCfg.token_auth) methods.push(tr("a bearer token"));
     if (authCfg && authCfg.oidc) methods.push("OIDC");
-    const how = methods.length ? " Sign in with " + methods.join(" or ") + "." : "";
+    const how = methods.length ? " " + tr("Sign in with: {methods}.", {methods: methods.join(" / ")}) : "";
     if (location.protocol === "https:")
-      return "Encrypted over TLS" + (loopback ? " (loopback)." : " (LAN / remote).") + how;
-    if (loopback) return "Local console on loopback (127.0.0.1), unencrypted." + how;
-    return "Warning: plain HTTP to a non-local host — the gateway refuses this without TLS." + how;
+      return (loopback ? tr("Encrypted over TLS (loopback).") : tr("Encrypted over TLS (LAN / remote).")) + how;
+    if (loopback) return tr("Local console on loopback (127.0.0.1), unencrypted.") + how;
+    return tr("Warning: plain HTTP to a non-local host — the gateway refuses this without TLS.") + how;
   }
 
   async function api(path, opts) {
@@ -445,8 +543,8 @@
   function setConnected(ok) {
     $("dot").className = "dot " + (ok ? "on" : "off");
     $("connText").textContent = ok
-      ? (DEMO ? "demo" : "connected · " + (info.auth || []).join("+") + " · " + (info.expose || []).join(", "))
-      : "not connected";
+      ? (DEMO ? tr("demo") : tr("connected") + " · " + (info.auth || []).join("+") + " · " + (info.expose || []).join(", "))
+      : tr("not connected");
     const pw = !!(authCfg && authCfg.password);
     $("signout").classList.toggle("hidden", !ok || DEMO);
     $("openAuth").classList.toggle("hidden", ok || DEMO);
@@ -460,9 +558,9 @@
     $("tokenFields").classList.toggle("hidden", !(authCfg && authCfg.token_auth));
     $("authPosture").textContent = connectionPosture();
     if (!pw && !(authCfg && authCfg.token_auth)) {
-      const message = "This gateway does not advertise an interactive sign-in method.";
+      const message = tr("This gateway does not advertise an interactive sign-in method.");
       showErr(message);
-      showAuthErr(message + " Ask an administrator to enable local login or token authentication.");
+      showAuthErr(message + " " + tr("Ask an administrator to enable local login or token authentication."));
     }
   }
 
@@ -470,7 +568,7 @@
     showErr(""); showAuthErr("");
     const username = $("user").value.trim();
     const password = $("pass").value;
-    if (!username || !password) { showAuthErr("Enter a username and password."); return; }
+    if (!username || !password) { showAuthErr(tr("Enter a username and password.")); return; }
     const attempt = ++authAttempt;
     let r;
     try {
@@ -479,12 +577,12 @@
         body: JSON.stringify({ username, password }),
       });
     } catch (_) {
-      if (attempt === authAttempt) showAuthErr("Login request unavailable. Try again.");
+      if (attempt === authAttempt) showAuthErr(tr("Login request unavailable. Try again."));
       return;
     }
     if (attempt !== authAttempt) return;
     if (!r.ok || !r.data || !r.data.token) {
-      showAuthErr(r.status === 401 ? "Invalid username or password." : "Login failed (" + r.status + ").");
+      showAuthErr(r.status === 401 ? tr("Invalid username or password.") : tr("Login failed ({status}).", r));
       return;
     }
     token = r.data.token;
@@ -509,7 +607,7 @@
       $("tab-agenda").classList.add("hidden");
       $("agendaEntry").classList.add("hidden");
       setConnected(false);
-      showErr(r.status === 401 ? "Unauthorized — check the bearer token." : "Gateway unavailable (" + r.status + ").");
+      showErr(r.status === 401 ? tr("Unauthorized — check the bearer token.") : tr("Gateway unavailable ({status}).", r));
       return;
     }
     resetOperatorViews();
@@ -549,23 +647,23 @@
     $("hist").classList.toggle("hidden", !on);
     if (!on) return;
     const idx = r.data.index || {}, c = idx.counts || {};
-    $("histStatus").textContent = r.data.status !== "ready" ? "History index unavailable."
-      : (c.sessions || 0) + " sessions, " + (c.messages || 0) + " messages indexed" + (idx.healthy ? "" : " · " + (idx.state || "not current"));
+    $("histStatus").textContent = r.data.status !== "ready" ? tr("History index unavailable.")
+      : tr("Indexed sessions: {sessions}, messages: {messages}", {sessions: c.sessions || 0, messages: c.messages || 0}) + (idx.healthy ? "" : " · " + (idx.state || tr("not current")));
     historyList("/api/v1/history/sessions?limit=20");
   }
 
   async function historyList(path) {
     const list = $("histList"); list.textContent = ""; $("histMessages").textContent = "";
-    list.appendChild(el("div", "empty", "Loading…"));
+    list.appendChild(el("div", "empty", tr("Loading…")));
     const r = await api(path);
     list.textContent = "";
     if (!r.ok || !r.data || r.data.status !== "ready") {
-      list.appendChild(el("div", "empty", (r.data && r.data.error) || "History unavailable."));
+      list.appendChild(el("div", "empty", (r.data && r.data.error) || tr("History unavailable.")));
       return;
     }
-    if (!r.data.items.length) { list.appendChild(el("div", "empty", "Nothing found.")); return; }
+    if (!r.data.items.length) { list.appendChild(el("div", "empty", tr("Nothing found."))); return; }
     r.data.items.forEach((h) => {
-      const row = item(h.title || h.session_id, h.text ? h.role + ": " + h.text.slice(0, 240) : h.session_id + (h.messages != null ? " · " + h.messages + " messages" : ""),
+      const row = item(h.title || h.session_id, h.text ? h.role + ": " + h.text.slice(0, 240) : h.session_id + (h.messages != null ? " · " + tr("messages: {n}", {n: h.messages}) : ""),
         fmtTime(h.updated_ms || h.created_ms));
       row.tabIndex = 0; row.setAttribute("role", "button");
       const open = () => historyMessages(h.session_id, h.title || h.session_id);
@@ -579,16 +677,16 @@
     const box = $("histMessages"); box.textContent = "";
     box.appendChild(el("h3", "", title));
     const r = await api("/api/v1/history/messages?limit=50&session=" + encodeURIComponent(id));
-    if (!r.ok || !r.data || r.data.status !== "ready") { box.appendChild(el("div", "empty", "Messages unavailable.")); return; }
+    if (!r.ok || !r.data || r.data.status !== "ready") { box.appendChild(el("div", "empty", tr("Messages unavailable."))); return; }
     r.data.items.forEach((m) => {
       const n = el("div", "item");
       n.appendChild(el("div", "t", (m.role || "?") + " · " + fmtTime(m.created_ms)));
       const body = el("div", "id", m.text || ""); body.style.whiteSpace = "pre-wrap";
       n.appendChild(body);
-      if (m.truncated) n.appendChild(el("div", "when", "truncated"));
+      if (m.truncated) n.appendChild(el("div", "when", tr("truncated")));
       box.appendChild(n);
     });
-    if (r.data.has_more) box.appendChild(el("div", "empty", "More messages in the index; query Mneme directly for the full session."));
+    if (r.data.has_more) box.appendChild(el("div", "empty", tr("More messages in the index; query Mneme directly for the full session.")));
   }
 
   async function signout() {
@@ -600,7 +698,7 @@
     token = ""; info = null;
     resetOperatorViews();
     $("tab-frog").classList.add("hidden");
-    $("frogStatus").textContent = "Connect to read private Frog tasks.";
+    $("frogStatus").textContent = tr("Connect to read private Frog tasks.");
     try { sessionStorage.removeItem(TKEY); } catch (e) {}
     if (boardTimer) { clearInterval(boardTimer); boardTimer = null; }
     $("token").value = "";
@@ -609,15 +707,15 @@
     $("board").textContent = ""; lastBoardData = null;
     $("boardHint").classList.remove("hidden");
     $("attList").textContent = "";
-    $("attList").appendChild(el("div", "empty", "Connect to load the attention inbox."));
+    $("attList").appendChild(el("div", "empty", tr("Connect to load the attention inbox.")));
     $("attStale").textContent = "";
     $("tiles").textContent = "";
-    $("sysState").textContent = "◌ checking services…"; $("sysState").style.color = "";
+    $("sysState").textContent = "◌ " + tr("checking services…"); $("sysState").style.color = "";
     $("tab-opencode").classList.add("hidden");
     $("tab-ollama").classList.add("hidden");
     $("tab-agenda").classList.add("hidden");
     $("agendaEntry").classList.add("hidden");
-    $("agendaBody").textContent = "Connect to read the private agenda.";
+    $("agendaBody").textContent = tr("Connect to read the private agenda.");
     selectTab("board");
     await logout;
   }
@@ -648,39 +746,39 @@
   // --- OpenCode: session list ---------------------------------------------
   async function loadOpencode() {
     const list = $("ocList"); list.textContent = "";
-    list.appendChild(el("div", "empty", "Loading sessions…"));
+    list.appendChild(el("div", "empty", tr("Loading sessions…")));
     // The route name has varied across OpenCode versions; try both.
     let r = await api("/opencode/session");
     if (!r.ok && r.status === 404) r = await api("/opencode/sessions");
     if (!r.ok) {
       list.textContent = "";
       list.appendChild(el("div", "empty",
-        "Session listing unavailable (" + r.status + "). See the OpenAPI spec or use the API console."));
+        tr("Session listing unavailable ({status}). See the OpenAPI spec or use the API console.", r)));
       $("ocCount").textContent = "";
       return;
     }
     const rows = Array.isArray(r.data) ? r.data
       : (r.data && Array.isArray(r.data.sessions) ? r.data.sessions : []);
     list.textContent = "";
-    $("ocCount").textContent = rows.length + " session" + (rows.length === 1 ? "" : "s");
-    if (!rows.length) { list.appendChild(el("div", "empty", "No sessions yet.")); return; }
+    $("ocCount").textContent = tr("Sessions: {n}", {n: rows.length});
+    if (!rows.length) { list.appendChild(el("div", "empty", tr("No sessions yet."))); return; }
     rows.forEach((s) => {
       const t = (s.time && (s.time.updated || s.time.created)) || s.updatedAt || s.createdAt || s.updated || s.created;
-      list.appendChild(item(s.title || s.id || "(untitled)", s.id || "", fmtTime(t)));
+      list.appendChild(item(s.title || s.id || tr("(untitled)"), s.id || "", fmtTime(t)));
     });
   }
 
   // --- Ollama: models + pull ----------------------------------------------
   async function loadOllama() {
     const list = $("olList"); list.textContent = "";
-    list.appendChild(el("div", "empty", "Loading models…"));
+    list.appendChild(el("div", "empty", tr("Loading models…")));
     const r = await api("/ollama/api/tags");
     list.textContent = "";
-    if (!r.ok) { list.appendChild(el("div", "empty", "Model list unavailable (" + r.status + ").")); return; }
+    if (!r.ok) { list.appendChild(el("div", "empty", tr("Model list unavailable ({status}).", r))); return; }
     const models = (r.data && r.data.models) || [];
-    if (!models.length) { list.appendChild(el("div", "empty", "No models installed. Pull one above.")); return; }
+    if (!models.length) { list.appendChild(el("div", "empty", tr("No models installed. Pull one above."))); return; }
     models.forEach((m) => {
-      list.appendChild(item(m.name || m.model || "(model)",
+      list.appendChild(item(m.name || m.model || tr("(model)"),
         fmtBytes(m.size) + (m.details && m.details.parameter_size ? " · " + m.details.parameter_size : ""),
         fmtTime(m.modified_at)));
     });
@@ -688,21 +786,21 @@
 
   async function ollamaPull() {
     const name = $("olName").value.trim();
-    if (!name) { $("olStatus").textContent = "Enter a model name."; return; }
+    if (!name) { $("olStatus").textContent = tr("Enter a model name."); return; }
     const btn = $("olPull"); btn.disabled = true;
-    $("olStatus").textContent = "pulling " + name + " … (may take a while)";
+    $("olStatus").textContent = tr("Pulling {name}… (may take a while)", {name});
     const r = await api("/ollama/api/pull", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: name, stream: false }),
     });
     btn.disabled = false;
     if (r.ok) {
-      const st = (r.data && (r.data.status || r.data.error)) || "done";
-      $("olStatus").textContent = "pull " + (r.data && r.data.error ? "failed: " + r.data.error : st);
+      const st = (r.data && (r.data.status || r.data.error)) || tr("done");
+      $("olStatus").textContent = r.data && r.data.error ? tr("Pull failed: {error}", r.data) : tr("Pull: {status}", {status: st});
       loadOllama();
     } else {
-      $("olStatus").textContent = "pull failed (" + r.status + ")" +
-        (r.status === 502 ? " — likely the gateway timeout; try a smaller model or the artifact cache." : "");
+      $("olStatus").textContent = tr("Pull failed ({status}).", r) +
+        (r.status === 502 ? " " + tr("Likely the gateway timeout; try a smaller model or the artifact cache.") : "");
     }
   }
 
@@ -711,42 +809,42 @@
   // WeftMark, each with its own schema/observed_at, so the console never has to
   // re-derive attention from raw backend shapes.
   const REASON_LABEL = {
-    dirty_worktree: "Uncommitted changes in the worktree",
-    stale_review: "Review is stale",
-    blocked: "Blocked",
-    needs_evidence: "Missing required evidence",
-    conflict: "Merge conflict",
+    dirty_worktree: say("Uncommitted changes in the worktree"),
+    stale_review: say("Review is stale"),
+    blocked: say("Blocked"),
+    needs_evidence: say("Missing required evidence"),
+    conflict: say("Merge conflict"),
   };
-  function reasonText(r) { return REASON_LABEL[r] || String(r).replace(/_/g, " "); }
+  function reasonText(r) { return REASON_LABEL[r] ? tr(REASON_LABEL[r]) : String(r).replace(/_/g, " "); }
 
   async function loadAttention() {
     const list = $("attList"); const stale = $("attStale");
     const r = await api("/api/v1/attention");
     if (!r.ok || !r.data || typeof r.data !== "object") {
       list.textContent = "";
-      list.appendChild(el("div", "empty", "Attention inbox unavailable (" + r.status + ")."));
+      list.appendChild(el("div", "empty", tr("Attention inbox unavailable ({status}).", r)));
       stale.textContent = "";
       return;
     }
     const data = r.data;
     const items = Array.isArray(data.items) ? data.items : [];
     stale.textContent = data.stale
-      ? "⚠ showing last known state — WeftMark did not answer"
-      : (data.observed_at ? "updated " + fmtTime(data.observed_at) : "");
+      ? "⚠ " + tr("showing last known state — WeftMark did not answer")
+      : (data.observed_at ? tr("updated {time}", {time: fmtTime(data.observed_at)}) : "");
     stale.style.color = data.stale ? "var(--warn)" : "var(--muted)";
     list.textContent = "";
     if (!items.length) {
       list.appendChild(el("div", "empty",
-        data.stale ? "No cached attention items." : "Nothing needs attention right now."));
+        data.stale ? tr("No cached attention items.") : tr("Nothing needs attention right now.")));
       return;
     }
     items.forEach((it) => {
       const row = el("div", "item");
       const left = el("div");
-      left.appendChild(el("div", "t", it.title || it.id || "(item)"));
+      left.appendChild(el("div", "t", it.title || it.id || tr("(item)")));
       left.appendChild(el("div", "id", (it.kind || "item") + " · " + (it.id || "")));
       const chips = el("div", "meta");
-      if (it.lane) chips.appendChild(el("span", "chip", it.lane));
+      if (it.lane) chips.appendChild(el("span", "chip", laneName(it.lane)));
       chips.appendChild(el("span", "chip att", reasonText(it.reason)));
       left.appendChild(chips);
       row.appendChild(left);
@@ -763,7 +861,7 @@
     const who = s.principal || "";
     const profile = s.profile || "";
     if (who || profile) {
-      $("connText").textContent = "connected · " + who + (profile ? " (" + profile + ")" : "")
+      $("connText").textContent = tr("connected") + " · " + who + (profile ? " (" + profile + ")" : "")
         + " · " + ((info && info.expose) || []).join(", ");
     }
   }
@@ -791,7 +889,7 @@
     if (runtimeMount) { runtimeMount.unmount(); runtimeMount = null; }
     if (preservationMount) { preservationMount.unmount(); preservationMount = null; }
     $("tiles").textContent = "";
-    $("sysState").textContent = "◌ checking services…"; $("sysState").style.color = "";
+    $("sysState").textContent = "◌ " + tr("checking services…"); $("sysState").style.color = "";
   }
   let fleetCleanup = null, fleetGeneration = 0;
   function resetFleetReports() {
@@ -809,7 +907,7 @@
       if (generation !== fleetGeneration || info !== connection) return;
       fleetCleanup = module.mountFleetDashboardPicker($("fleetReports"));
     } catch (_) {
-      if (generation === fleetGeneration) $("fleetReports").textContent = "Local fleet widget unavailable.";
+      if (generation === fleetGeneration) $("fleetReports").textContent = tr("Local fleet widget unavailable.");
     }
   });
   $("fleetRefresh").addEventListener("click", async () => {
@@ -817,21 +915,21 @@
     resetFleetReports();
     const generation = fleetGeneration, connection = info;
     const current = () => generation === fleetGeneration && info === connection;
-    $("fleetReports").textContent = "Reading authorized host snapshot…";
+    $("fleetReports").textContent = tr("Reading authorized host snapshot…");
     try {
       const r = await api("/api/v1/ci-snapshot", {maxBytes: 384 * 1024});
       if (!current()) return;
       if (!r.ok || r.data?.schema !== "rebekah.ci-snapshot.v1" || r.data?.source !== "rebekah-gateway")
         throw Error("snapshot response");
       if (!r.data.snapshot) {
-        $("fleetReports").textContent = r.data.status === "disabled" ? "Host CI collection not configured." : "Host CI snapshot unavailable.";
+        $("fleetReports").textContent = r.data.status === "disabled" ? tr("Host CI collection not configured.") : tr("Host CI snapshot unavailable.");
         return;
       }
       const module = await import("/ui/fleet-v2/widgets/fleet-dashboard-widget.js");
       if (!current()) return;
       fleetCleanup = module.mountFleetDashboard($("fleetReports"), [r.data.snapshot]);
     } catch (_) {
-      if (current()) $("fleetReports").textContent = "Host CI snapshot unavailable; no run outcome inferred.";
+      if (current()) $("fleetReports").textContent = tr("Host CI snapshot unavailable; no run outcome inferred.");
     }
   });
   function resetOperatorViews() {
@@ -840,12 +938,12 @@
     agendaRequest += 1;
     agendaData = null; selectedAgendaId = "";
     if (agendaMount) { agendaMount.unmount(); agendaMount = null; }
-    $("agendaBody").textContent = "Connect to read the private agenda.";
-    $("agendaCardStatus").textContent = "Git-week evidence, Frog roadmap and concept reminders.";
+    $("agendaBody").textContent = tr("Connect to read the private agenda.");
+    $("agendaCardStatus").textContent = tr("Git-week evidence, Frog roadmap and concept reminders.");
     $("agendaRefresh").disabled = false;
     frogGeneration += 1; frogMounting = null;
     if (frogMount) { frogMount.unmount(); frogMount = null; }
-    $("frogStatus").textContent = "Connect to read private Frog tasks.";
+    $("frogStatus").textContent = tr("Connect to read private Frog tasks.");
   }
   async function loadAgenda() {
     if (!info) return;
@@ -860,7 +958,7 @@
         const module = await sharedOperatorViews();
         if (!current()) return;
         if (!agendaMount) {
-          const host = document.createElement("div");
+          const host = document.createElement("div"); host.lang = "en"; host.dir = "ltr";
           $("agendaBody").replaceChildren(host);
           agendaMount = module.mountDailyAgenda(host);
         }
@@ -872,13 +970,13 @@
         agendaData = r.data;
         renderAgenda();
       }
-      $("agendaCardStatus").textContent = r.data.status === "ready" ? "Git/Frog observed " + agendaTime(r.data.source_observed_at) : "Daily Agenda " + r.data.status + ".";
+      $("agendaCardStatus").textContent = r.data.status === "ready" ? tr("Git/Frog observed {time}", {time: agendaTime(r.data.source_observed_at)}) : tr("Daily Agenda: {status}", r.data);
     } catch (_) {
       if (!current()) return;
       agendaData = null;
-      $("agendaCardStatus").textContent = "Latest edition unavailable; retry in the Daily Agenda tab.";
+      $("agendaCardStatus").textContent = tr("Latest edition unavailable; retry in the Daily Agenda tab.");
       if (agendaMount) agendaMount.update(null);
-      else $("agendaBody").textContent = "Could not reload the agenda. Check the connection and try again.";
+      else $("agendaBody").textContent = tr("Could not reload the agenda. Check the connection and try again.");
     } finally {
       if (current()) $("agendaRefresh").disabled = false;
     }
@@ -978,12 +1076,12 @@
   async function frogLoad(generation, connection) {
     const response = await api("/api/v1/frog-kanban", {maxBytes:512*1024});
     if (generation !== frogGeneration || info !== connection) throw new Error("Previous session");
-    if (response.status === 401 || response.status === 403) throw new Error("Authorization lost. Sign in again to read private Frog tasks.");
-    if (!response.ok) throw new Error("Frog unavailable (" + response.status + "). Task state is unknown.");
+    if (response.status === 401 || response.status === 403) throw new Error(tr("Authorization lost. Sign in again to read private Frog tasks."));
+    if (!response.ok) throw new Error(tr("Frog unavailable ({status}). Task state is unknown.", response));
     const d = response.data;
     $("frogStatus").textContent = d && d.status === "ready"
-      ? "Frog source captured " + d.source_observed_at + " · revision " + d.revision + (d.stale ? " · STALE" : "") + " · read-only"
-      : "Frog unavailable / disabled. Task state is unknown, not an empty queue.";
+      ? tr("Frog source captured {time} · revision {revision} · read-only", {time: d.source_observed_at, revision: d.revision}) + (d.stale ? " · " + tr("stale") : "")
+      : tr("Frog unavailable / disabled. Task state is unknown, not an empty queue.");
     return d;
   }
   async function loadFrogBoard() {
@@ -999,18 +1097,18 @@
         if (current()) $("frogStatus").textContent = reason;
       }});
     }).catch(() => {
-      if (current()) $("frogStatus").textContent = "The Frog board could not be loaded from this gateway.";
+      if (current()) $("frogStatus").textContent = tr("The Frog board could not be loaded from this gateway.");
     }).finally(() => { if (frogMounting === pending) frogMounting = null; });
     frogMounting = pending;
     return pending;
   }
   async function loadBoard() {
     if (!info || (info.expose && info.expose.indexOf("weftmark") < 0)) {
-      $("boardHint").textContent = "WeftMark is not exposed through this gateway.";
+      $("boardHint").textContent = tr("WeftMark is not exposed through this gateway.");
       return;
     }
     const r = await api("/weftmark/v0/kanban");
-    if (!r.ok) { $("boardHint").textContent = "Board unavailable (" + r.status + ")."; return; }
+    if (!r.ok) { $("boardHint").textContent = tr("Board unavailable ({status}).", r); return; }
     renderBoard(r.data);
   }
 
@@ -1033,7 +1131,7 @@
     const all = [];
     LANES.forEach((lane) => { if (!sel || sel === lane) laneCards(data, lane).forEach((c) => all.push(c)); });
     all.sort((a, b) => ((b.attention || []).length > 0) - ((a.attention || []).length > 0));
-    if (!all.length) { board.appendChild(el("div", "empty", "No cards" + (sel ? " in " + sel : "") + ".")); return; }
+    if (!all.length) { board.appendChild(el("div", "empty", sel ? tr("No cards in {lane}.", {lane: laneName(sel)}) : tr("No cards."))); return; }
     all.forEach((c) => board.appendChild(card(c)));
   }
 
@@ -1048,7 +1146,7 @@
     LANES.forEach((lane) => {
       const items = laneCards(data, lane);
       const laneEl = el("div", "lane"); laneEl.setAttribute("data-lane", lane);
-      const h = el("h3"); h.appendChild(el("span", null, lane));
+      const h = el("h3"); h.appendChild(el("span", null, laneName(lane)));
       h.appendChild(el("span", "n", String(items.length)));
       laneEl.appendChild(h);
       const wrap = el("div", "cards");
@@ -1065,7 +1163,7 @@
     n.appendChild(el("div", "id", c.id));
     const meta = el("div", "meta");
     if (c.kind === "task") {
-      meta.appendChild(el("span", "chip task", "task"));
+      meta.appendChild(el("span", "chip task", tr("task")));
       if (c.task_state) meta.appendChild(el("span", "chip", c.task_state));
       if (c.priority) meta.appendChild(el("span", "chip p" + c.priority.slice(1), "P:" + c.priority));
     } else {
@@ -1089,7 +1187,7 @@
     node.classList.add("openable");
     node.setAttribute("role", "button");
     node.tabIndex = 0;
-    node.setAttribute("aria-label", "Open change set " + id);
+    node.setAttribute("aria-label", tr("Open change set {id}", {id}));
     node.addEventListener("click", () => openChangeSet(id));
     node.addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openChangeSet(id); }
@@ -1103,22 +1201,22 @@
   // reference exists.
   let lastFocus = null;
   const LINK_LABEL = {
-    git_branch: "Git branch", review: "Review", handoff: "Handoff",
-    claim: "Claim", task: "Task",
+    git_branch: say("Git branch"), review: say("Review"), handoff: say("Handoff"),
+    claim: say("Claim"), task: say("Task"),
   };
   async function openChangeSet(id) {
     lastFocus = document.activeElement;
     const dlg = $("csDialog");
-    $("csTitle").textContent = "Change Set";
+    $("csTitle").textContent = tr("Change Set");
     const body = $("csBody"); body.textContent = "";
-    body.appendChild(el("div", "empty", "Loading…"));
+    body.appendChild(el("div", "empty", tr("Loading…")));
     if (!dlg.open) dlg.showModal();
     const r = await api("/api/v1/change-sets/" + encodeURIComponent(id));
     if (!r.ok || !r.data || typeof r.data !== "object") {
       body.textContent = "";
       body.appendChild(el("div", "empty",
-        r.status === 404 ? "This change set is no longer on the board."
-          : "Change set detail unavailable (" + r.status + ")."));
+        r.status === 404 ? tr("This change set is no longer on the board.")
+          : tr("Change set detail unavailable ({status}).", r)));
       return;
     }
     renderChangeSet(r.data);
@@ -1131,12 +1229,12 @@
     return row;
   }
   function renderChangeSet(d) {
-    $("csTitle").textContent = d.title || d.id || "Change Set";
+    $("csTitle").textContent = d.title || d.id || tr("Change Set");
     const body = $("csBody"); body.textContent = "";
 
     const chips = el("div", "meta");
     chips.appendChild(el("span", "chip", d.id));
-    if (d.lane) chips.appendChild(el("span", "chip", d.lane));
+    if (d.lane) chips.appendChild(el("span", "chip", laneName(d.lane)));
     if (d.lifecycle_state) chips.appendChild(el("span", "chip", d.lifecycle_state));
     if (d.readiness) {
       const good = d.readiness === "ready" || d.readiness === "ready_with_follow_up";
@@ -1150,35 +1248,34 @@
       const v = git.branch + (git.head_sha ? " @ " + String(git.head_sha).slice(0, 10) : "");
       body.appendChild(field("Git", v));
       if ((git.dirty_paths || []).length) {
-        body.appendChild(field("Uncommitted", git.dirty_paths.length + " path"
-          + (git.dirty_paths.length === 1 ? "" : "s")));
+        body.appendChild(field(tr("Uncommitted"), tr("paths: {n}", {n: git.dirty_paths.length})));
       }
     }
     const ev = d.evidence || {};
     if (ev.total != null) {
-      let evtxt = (ev.current || 0) + "/" + ev.total + " current";
+      let evtxt = tr("{current}/{total} current", {current: ev.current || 0, total: ev.total});
       const flags = [];
-      if (ev.failed) flags.push(ev.failed + " failed");
-      if (ev.obsolete) flags.push(ev.obsolete + " obsolete");
-      if (ev.unavailable) flags.push(ev.unavailable + " unavailable");
+      if (ev.failed) flags.push(tr("failed: {n}", {n: ev.failed}));
+      if (ev.obsolete) flags.push(tr("obsolete: {n}", {n: ev.obsolete}));
+      if (ev.unavailable) flags.push(tr("unavailable: {n}", {n: ev.unavailable}));
       if (flags.length) evtxt += " · " + flags.join(", ");
-      body.appendChild(field("Evidence", evtxt));
+      body.appendChild(field(tr("Evidence"), evtxt));
     }
-    if (d.review) body.appendChild(field("Review",
-      (d.review.outcome || d.review.id) + (d.review.is_current ? " (current)" : " (stale)")));
-    if (d.handoff) body.appendChild(field("Handoff",
-      (d.handoff.id || "yes") + (d.handoff.is_current ? " (current)" : " (stale)")));
+    if (d.review) body.appendChild(field(tr("Review"),
+      (d.review.outcome || d.review.id) + " (" + (d.review.is_current ? tr("current") : tr("stale")) + ")"));
+    if (d.handoff) body.appendChild(field(tr("Handoff"),
+      (d.handoff.id || tr("yes")) + " (" + (d.handoff.is_current ? tr("current") : tr("stale")) + ")"));
     if ((d.scope_collisions || []).length) {
-      body.appendChild(field("Scope collisions", String(d.scope_collisions.length)));
+      body.appendChild(field(tr("Scope collisions"), String(d.scope_collisions.length)));
     }
 
     // Links: correlated identifiers across the suite.
-    body.appendChild(el("h3", "cshead", "Links"));
+    body.appendChild(el("h3", "cshead", tr("Links")));
     const list = el("div", "list");
     (d.links || []).forEach((lk) => {
       const row = el("div", "item");
       const left = el("div");
-      left.appendChild(el("div", "t", (LINK_LABEL[lk.kind] || lk.kind) + (lk.title ? " · " + lk.title : "")));
+      left.appendChild(el("div", "t", (LINK_LABEL[lk.kind] ? tr(LINK_LABEL[lk.kind]) : lk.kind) + (lk.title ? " · " + lk.title : "")));
       left.appendChild(el("div", "id", (lk.system || "") + " · " + (lk.id || "")));
       row.appendChild(left);
       if (lk.state) row.appendChild(el("span", "chip", String(lk.state)));
@@ -1203,38 +1300,38 @@
             const rl = el("div", "refline");
             rl.appendChild(el("div", "id", r.id));
             let prov = null;
-            if (r.evidence) prov = "via evidence " + r.evidence;
-            else if (r.claim) prov = "via claim " + r.claim;
+            if (r.evidence) prov = tr("via evidence {id}", {id: r.evidence});
+            else if (r.claim) prov = tr("via claim {id}", {id: r.claim});
             if (prov) {
-              if (r.active) prov += " · active";
+              if (r.active) prov += " · " + tr("active now");
               rl.appendChild(el("div", "prov", prov));
             } else if (r.active) {
-              rl.appendChild(el("div", "prov", "active claim"));
+              rl.appendChild(el("div", "prov", tr("active claim")));
             }
             left.appendChild(rl);
           });
         } else {
-          left.appendChild(el("div", "id", rel.id || "linked"));
+          left.appendChild(el("div", "id", rel.id || tr("linked")));
         }
       } else {
-        left.appendChild(el("div", "id", "not linked yet"));
+        left.appendChild(el("div", "id", tr("not linked yet")));
       }
       row.appendChild(left);
       if (rel.linked) {
-        row.appendChild(el("span", "chip ok", "linked"));
+        row.appendChild(el("span", "chip ok", tr("linked")));
         // An active-claim ref means a live session holds this change set now,
         // before it has produced evidence; flag it distinctly from a past run.
         if ((rel.refs || []).some((r) => r && r.active)) {
-          const a = el("span", "chip", "active");
-          a.title = "A live session is working this change set (from an active claim).";
+          const a = el("span", "chip", tr("active now"));
+          a.title = tr("A live session is working this change set (from an active claim).");
           row.appendChild(a);
         }
       } else {
-        const c = el("span", "chip muted", "no link"); c.title = rel.reason || ""; row.appendChild(c);
+        const c = el("span", "chip muted", tr("no link")); c.title = rel.reason || ""; row.appendChild(c);
       }
       list.appendChild(row);
     });
-    if (!list.children.length) list.appendChild(el("div", "empty", "No correlated identifiers."));
+    if (!list.children.length) list.appendChild(el("div", "empty", tr("No correlated identifiers.")));
     body.appendChild(list);
   }
 
@@ -1243,32 +1340,32 @@
   // each backend is probed and classified into exactly one of four states, each
   // with a concrete remedy. Plan §14.8 / §170.
   const STATES = {
-    ready:      { sym: "●", label: "Ready",          color: "var(--ok)",
-                  remedy: "The service is responding normally." },
-    attention:  { sym: "▲", label: "Needs attention", color: "var(--warn)",
-                  remedy: "Reachable but the health check was rejected. Check the gateway credentials and this backend's route configuration." },
-    installing: { sym: "◐", label: "Installing",     color: "var(--accent)",
-                  remedy: "The service is still coming up. Give it a moment, then refresh; if it persists, check the supervisor log." },
-    offline:    { sym: "○", label: "Offline",        color: "var(--bad)",
-                  remedy: "No response from the service. Check its log; restart only once the underlying cause is known." },
+    ready:      { sym: "●", label: say("Ready"),          color: "var(--ok)",
+                  remedy: say("The service is responding normally.") },
+    attention:  { sym: "▲", label: say("Needs attention"), color: "var(--warn)",
+                  remedy: say("Reachable but the health check was rejected. Check the gateway credentials and this backend's route configuration.") },
+    installing: { sym: "◐", label: say("Installing"),     color: "var(--accent)",
+                  remedy: say("The service is still coming up. Give it a moment, then refresh; if it persists, check the supervisor log.") },
+    offline:    { sym: "○", label: say("Offline"),        color: "var(--bad)",
+                  remedy: say("No response from the service. Check its log; restart only once the underlying cause is known.") },
   };
   // The opt-in Ephor integration, shown beside the services but never counted
   // in the rollup: the baseline suite works without it (plan §1, §6.8).
   const EPHOR_STATES = {
-    absent:   { label: "○ Not installed",
-                remedy: "The baseline suite works without Ephor. An administrator can add it later from an authorized source." },
-    disabled: { label: "○ Installed, not enabled",
-                remedy: "This image bundles Ephor, but it is off. Set REBEKAH_EPHOR_ENABLE=1 to supervise it here." },
-    external: { label: "◇ External",
-                remedy: "Governance evaluations go to the deployment at EPHOR_URL. Held-action review is not available here." },
-    enabled:  { label: "● Enabled",
-                remedy: "Ephor runs here. Held actions reach reviewers through RAGBAZ Dash." },
+    absent:   { label: say("Not installed"), sym: "○ ",
+                remedy: say("The baseline suite works without Ephor. An administrator can add it later from an authorized source.") },
+    disabled: { label: say("Installed, not enabled"), sym: "○ ",
+                remedy: say("This image bundles Ephor, but it is off. Set REBEKAH_EPHOR_ENABLE=1 to supervise it here.") },
+    external: { label: say("External"), sym: "◇ ",
+                remedy: say("Governance evaluations go to the deployment at EPHOR_URL. Held-action review is not available here.") },
+    enabled:  { label: say("Enabled"), sym: "● ",
+                remedy: say("Ephor runs here. Held actions reach reviewers through RAGBAZ Dash.") },
   };
   // Global rollup precedence: worst state wins.
   const ROLLUP = ["offline", "attention", "installing", "ready"];
   const ROLLUP_TEXT = {
-    ready: "All services ready", installing: "Services are still starting",
-    attention: "Some services need attention", offline: "A service is offline",
+    ready: say("All services ready"), installing: say("Services are still starting"),
+    attention: say("Some services need attention"), offline: say("A service is offline"),
   };
 
   function classifyHealth(r) {
@@ -1293,8 +1390,8 @@
     if (!sys.ok || !sys.data || sys.data.schema !== "rebekah.system.v1" ||
         sys.data.source !== "rebekah-gateway" || !sys.data.backends ||
         typeof sys.data.backends !== "object" || Array.isArray(sys.data.backends)) {
-      tiles.appendChild(el("div", "empty", "System inventory unavailable; host and backend state unknown."));
-      $("sysState").textContent = "○ System inventory unavailable";
+      tiles.appendChild(el("div", "empty", tr("System inventory unavailable; host and backend state unknown.")));
+      $("sysState").textContent = "○ " + tr("System inventory unavailable");
       $("sysState").style.color = "var(--warn)";
       return;
     }
@@ -1309,15 +1406,15 @@
     const runtime = sys.data.runtime;
     const tile = el("div", "tile optional");
     tile.style.gridColumn = "1 / -1";
-    tile.appendChild(el("div", "name", "Host inventory / Minotaur"));
-    const status = el("div", "sub", "Snapshot: " + (runtime?.status || "unknown"));
+    tile.appendChild(el("div", "name", tr("Host inventory / Minotaur")));
+    const status = el("div", "sub", tr("Snapshot: {status}", {status: runtime?.status || tr("unknown")}));
     tile.appendChild(status);
     // Keep host-specific diagnostics local and separate from the shared mount.
     const host = el("div");
-    host.id = "runtimeInventory";
+    host.id = "runtimeInventory"; host.lang = "en"; host.dir = "ltr";
     tile.appendChild(host);
     const detail = document.createElement("details");
-    detail.appendChild(el("summary", "", "Local diagnostics · components, containers, URLs and human workflows"));
+    detail.appendChild(el("summary", "", tr("Local diagnostics · components, containers, URLs and human workflows")));
     detail.appendChild(el("pre", "", (Array.isArray(runtime?.summary) ? runtime.summary : []).join("\n")));
     detail.appendChild(el("pre", "", JSON.stringify(sys.data.workflows || {}, null, 2)));
     detail.appendChild(el("pre", "", JSON.stringify(sys.data.urls || {}, null, 2)));
@@ -1333,24 +1430,24 @@
           runtimeMount = module.mountRuntimeInventory(host);
           runtimeMount.update(runtime);
           status.textContent = "";
-        } else host.textContent = "Detailed host diagnostics below (older operator bundle).";
+        } else host.textContent = tr("Detailed host diagnostics below (older operator bundle).");
       } catch (_) {
         if (!current()) return;
         if (runtimeMount) { runtimeMount.unmount(); runtimeMount = null; }
-        host.textContent = "Shared runtime view unavailable; local diagnostics below.";
+        host.textContent = tr("Shared runtime view unavailable; local diagnostics below.");
       }
-    } else host.textContent = "Detailed host diagnostics below.";
+    } else host.textContent = tr("Detailed host diagnostics below.");
     if (!current()) return;
     const preservationTile = el("div", "tile optional");
     preservationTile.style.gridColumn = "1 / -1";
-    preservationTile.appendChild(el("div", "name", "Preservation / RebSync"));
+    preservationTile.appendChild(el("div", "name", tr("Preservation / RebSync")));
     const preservationHost = el("div");
-    preservationHost.id = "preservationInventory";
+    preservationHost.id = "preservationInventory"; preservationHost.lang = "en"; preservationHost.dir = "ltr";
     preservationTile.appendChild(preservationHost);
     tiles.appendChild(preservationTile);
     preservationHost.textContent = sys.data.preservation === undefined
-      ? "No preservation observation shared. State unknown."
-      : "Shared preservation renderer unavailable; inspect the native report. Remote state unknown.";
+      ? tr("No preservation observation shared. State unknown.")
+      : tr("Shared preservation renderer unavailable; inspect the native report. Remote state unknown.");
     if (connection.operator_views === true) {
       try {
         const module = await sharedOperatorViews();
@@ -1363,12 +1460,12 @@
       } catch (_) {
         if (!current()) return;
         if (preservationMount) { preservationMount.unmount(); preservationMount = null; }
-        preservationHost.textContent = "Shared preservation renderer unavailable; state unknown.";
+        preservationHost.textContent = tr("Shared preservation renderer unavailable; state unknown.");
       }
     }
     if (!current()) return;
     if (!backends.length) {
-      tiles.appendChild(el("div", "empty", "No backends exposed."));
+      tiles.appendChild(el("div", "empty", tr("No backends exposed.")));
       setSysState("ready", 0);
       return;
     }
@@ -1379,17 +1476,17 @@
       const tile = el("div", "tile");
       tile.appendChild(el("div", "name", name));
       tile.appendChild(el("div", "sub", HEALTH[name] || "/" + name + "/"));
-      const state = el("div", "state", st.sym + " " + st.label); state.style.color = st.color;
+      const state = el("div", "state", st.sym + " " + tr(st.label)); state.style.color = st.color;
       tile.appendChild(state);
-      const remedy = el("div", "remedy", st.remedy); tile.appendChild(remedy);
+      const remedy = el("div", "remedy", tr(st.remedy)); tile.appendChild(remedy);
       tiles.appendChild(tile);
       const apply = (key, status) => {
         if (!current()) return;
         const meta = STATES[key];
-        state.textContent = meta.sym + " " + meta.label
+        state.textContent = meta.sym + " " + tr(meta.label)
           + (key === "offline" && status ? " (" + status + ")" : "");
         state.style.color = meta.color;
-        remedy.textContent = meta.remedy;
+        remedy.textContent = tr(meta.remedy);
         results[name] = key;
         if (--pending === 0) rollup(results);
       };
@@ -1401,10 +1498,10 @@
       const meta = EPHOR_STATES[ephorState] || EPHOR_STATES.absent;
       const tile = el("div", "tile optional");
       tile.appendChild(el("div", "name", "Ephor"));
-      tile.appendChild(el("div", "sub", "optional governance integration"));
-      const state = el("div", "state", meta.label); state.style.color = "var(--muted)";
+      tile.appendChild(el("div", "sub", tr("optional governance integration")));
+      const state = el("div", "state", meta.sym + tr(meta.label)); state.style.color = "var(--muted)";
       tile.appendChild(state);
-      tile.appendChild(el("div", "remedy", meta.remedy));
+      tile.appendChild(el("div", "remedy", tr(meta.remedy)));
       tiles.appendChild(tile);
     }
   }
@@ -1419,8 +1516,8 @@
   function setSysState(key, n) {
     const meta = STATES[key] || STATES.ready;
     const line = $("sysState");
-    line.textContent = meta.sym + " " + (ROLLUP_TEXT[key] || meta.label)
-      + (n ? " · " + n + " backend" + (n === 1 ? "" : "s") : "");
+    line.textContent = meta.sym + " " + tr(ROLLUP_TEXT[key] || meta.label)
+      + (n ? " · " + tr("backends: {n}", {n}) : "");
     line.style.color = meta.color;
   }
 
@@ -1435,7 +1532,7 @@
   }
   async function consoleSend() {
     const backend = $("cBackend").value;
-    if (!backend) { $("cOut").textContent = "No backend exposed."; return; }
+    if (!backend) { $("cOut").textContent = tr("No backend exposed."); return; }
     let path = $("cPath").value.trim(); if (path && path[0] !== "/") path = "/" + path;
     const method = $("cMethod").value;
     const bodyText = $("cBody").value.trim();
@@ -1510,7 +1607,7 @@
     lastFocus = null;
   });
   LANES.forEach((lane) => {
-    const o = document.createElement("option"); o.value = lane; o.textContent = lane;
+    const o = document.createElement("option"); o.value = lane; o.textContent = laneName(lane);
     $("laneFilter").appendChild(o);
   });
   $("laneFilter").addEventListener("change", () => { if (lastBoardData) renderBoard(lastBoardData); });
@@ -1530,6 +1627,7 @@
   // Boot: discover which login methods to show (so the form appears even if a
   // stored token has expired); demo connects immediately; a stored token
   // auto-connects.
+  startLanguages();
   loadAuthConfig();
   if (DEMO) { $("user").value = "admin"; $("pass").value = "ragbaz"; }
   else if (token) { connect(); }
