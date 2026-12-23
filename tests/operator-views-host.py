@@ -108,6 +108,7 @@ class OperatorHost(unittest.TestCase):
             ui=Path(temp)
             shutil.copyfile(ROOT/"nix/ui/index.html",ui/"index.html")
             shutil.copytree(ROOT/"nix/ui/fleet-widget",ui/"fleet-widget")
+            shutil.copytree(ROOT/"nix/ui/fleet-v2",ui/"fleet-v2")
             assets=ui/"operator-views"; assets.mkdir()
             pin=json.loads((ROOT/"nix/ui/operator-views/PIN.json").read_text())
             if real:
@@ -124,9 +125,20 @@ class OperatorHost(unittest.TestCase):
                     "sha256":hashlib.sha256(payload).hexdigest()}))
                 agenda,frog=AGENDA,FROG
             self.assertTrue(gw.operator_views_available(str(ui)))
+            from datetime import datetime, timezone
+            from tempfile import TemporaryDirectory
+            ci_dir = TemporaryDirectory()
+            self.addCleanup(ci_dir.cleanup)
+            stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            commit = "a"*40
+            observations = [
+                {"schema":"ragbaz.ci.run-observation/1","repository":{"forge":"github","owner":"fixture","name":"repo"},"workflow":"ci.yml","commit":commit,"observed_at":stamp,"availability":"available","run":{"id":"1","status":"completed","conclusion":"passed","commit":commit}},
+                {"schema":"ragbaz.ci.run-observation/1","repository":{"forge":"fleet-forge","owner":"mirrors","name":"repo"},"workflow":"ci.yml","commit":commit,"observed_at":stamp,"availability":"available","run":{"id":"2","status":"completed","conclusion":"passed","commit":"b"*40}},
+            ]
+            (Path(ci_dir.name)/"ci-snapshot.json").write_text(json.dumps({"schema":"ragbaz.ci.snapshot/1","started_at":stamp,"observed_at":stamp,"pairs":[{"repository":"fixture/repo","workflow":"ci.yml","commit":commit,"observations":observations}]}))
             cfg=gw.Config({"REBEKAH_GATEWAY_EXPOSE":"frog","FROG_HOST":"127.0.0.1","FROG_PORT":"1",
                 "REBEKAH_GATEWAY_TOKEN":"fixture-token","REBEKAH_AUTH_PASSWORD":"0",
-                "REBEKAH_GATEWAY_UI_DIR":str(ui)})
+                "REBEKAH_GATEWAY_UI_DIR":str(ui),"REBEKAH_CI_SNAPSHOT_DIR":ci_dir.name})
             server=ThreadingHTTPServer(("127.0.0.1",0),gw.make_handler(cfg,gw.Authenticator(cfg)))
             with patch.object(gw,"v1_daily_agenda",return_value=agenda), patch.object(gw,"v1_frog_kanban",return_value=frog), patch.object(gw,"v1_system",return_value=SYSTEM):
                 threading.Thread(target=server.serve_forever,daemon=True).start()

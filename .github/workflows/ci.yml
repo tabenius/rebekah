@@ -45,6 +45,8 @@ jobs:
         run: python3 tests/operator-views.py
       - name: Test the preservation observation
         run: python3 tests/preservation-observation.py
+      - name: CI snapshot boundary
+        run: python3 tests/ci-snapshot.py
       - name: Test the published binaries view
         run: python3 tests/binaries-view.py
       - name: Test the Change Set / task correlation spine
