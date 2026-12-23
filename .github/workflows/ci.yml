@@ -89,6 +89,7 @@ jobs:
         run: |
           python3 tests/operator-views.py
           python3 tests/fleet-widget-pin.py
+          python3 tests/import-operator-artifact.py
           PLAYWRIGHT_MODULE="$RUNNER_TEMP/operator-browser/node_modules/playwright-core/index.mjs" python3 tests/operator-views-host.py
 
   # The opt-in Ephor image. ephor-src is the private tabenius/BAZ.AI-governance
