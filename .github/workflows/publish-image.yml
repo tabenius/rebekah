@@ -35,11 +35,11 @@ jobs:
     timeout-minutes: 60
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
         with:
           # The published image is the baseline: public inputs only, no Ephor
           # (opt-in, built from a private source, never pushed to GHCR here).
@@ -97,7 +97,7 @@ jobs:
       - name: Generate source-bound R2 release manifest
         if: github.ref_type == 'tag'
         run: python3 scripts/registry-release-manifest.py
-      - uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         if: github.ref_type == 'tag'
       - name: Sign public OCI release manifest
         if: github.ref_type == 'tag'
@@ -105,7 +105,7 @@ jobs:
 
       - name: Attach tarball to release
         if: github.ref_type == 'tag'
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         with:
           files: |
             rebekah-image.tar.gz
@@ -129,12 +129,12 @@ jobs:
     env:
       HAS_EPHOR_TOKEN: ${{ secrets.EPHOR_READ_TOKEN != '' }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
         if: env.HAS_EPHOR_TOKEN == 'true'
 
-      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
         if: env.HAS_EPHOR_TOKEN == 'true'
         with:
           github_access_token: ${{ secrets.EPHOR_READ_TOKEN }}
