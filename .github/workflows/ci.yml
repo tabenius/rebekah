@@ -91,6 +91,10 @@ jobs:
           python3 tests/fleet-widget-pin.py
           python3 tests/import-operator-artifact.py
           PLAYWRIGHT_MODULE="$RUNNER_TEMP/operator-browser/node_modules/playwright-core/index.mjs" python3 tests/operator-views-host.py
+      - name: Console languages
+        run: |
+          python3 tests/console-languages.py
+          PLAYWRIGHT_MODULE="$RUNNER_TEMP/operator-browser/node_modules/playwright-core/index.mjs" node tests/console-languages.mjs
 
   # The opt-in Ephor image. ephor-src is the private tabenius/BAZ.AI-governance
   # repository: EPHOR_READ_TOKEN is a PAT (or fine-grained token) with read

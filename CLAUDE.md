@@ -77,6 +77,14 @@ its bridge, which runs only with `REBEKAH_EPHOR_ENABLE=1`.
   queue (`/api/v1/attention`); Runs lists OpenCode sessions (Sylvae runs to
   follow); System is four-state service health (`/api/v1/system`); Advanced is
   the authenticated API console.
+  Its language is chosen as on every RAGBAZ site (`?lang=`, then
+  `ragbaz.language`, then the browser): `nix/ui/languages/languages.js` is
+  vendored from ragbaz-common (`PIN.json`; never edit it by hand). Wrap the
+  console's own texts in `tr('English {n}', { n })`, always as literals, and
+  add them to every `nix/ui/languages/<code>.json`. Never translate what a
+  backend sends. All of them, Swedish included, are machine-translated.
+- `tests/console-languages.py` (catalogues complete, pin) and
+  `tests/console-languages.mjs` (the choice, in Chromium).
 - `nix/packages/{weftmark,sylvae}.nix` — Python package builds from pinned src.
 - `nix/packages/mneme.nix` — Mneme (Rust, pinned public `mneme-src`), the opt-in
   session-history index (`REBEKAH_MNEME_ENABLE=1`, `start_mneme` in the
