@@ -12,7 +12,7 @@ spine today (`docs/WEFTMARK-RUNTIME-LINKS-SCOPE.md`, `docs/HUMAN-INTERFACE-PLAN.
 ## 1. Authority stays with WeftMark
 
 The CRUD-as-provenance-edges model from the prototypes (create = origin edge,
-update = superseding version, delete = retract edge; read = the projection) is
+update = superseding version, delete = `retracts` edge; read = the projection) is
 **not a new store**. Rebekah owns no ledger: WeftMark is the evidence/review
 authority, and the gateway's `/api/v1` aggregation is a bounded, read-only
 projection carrying `schema` / `source` / `observed_at` (CLAUDE.md, gateway
@@ -34,10 +34,15 @@ domain, dropped only on the read path (as link slots were in
 |---------------------------|-------------------------------------|
 | `refines` / `derived_from` | change-set lineage / ancestry (draft → plan → task → change-set altitudes) |
 | `instantiates` | a change-set/piece created from a template (bound-template instance) |
-| `grants` / `shared_to` | sharing + review authorization (`authorized_by`, reviewer grants) |
-| `promote` | Frog observation → WeftMark authority promotion (see §4) |
-| `supersede` | a new evidence/change-set version replacing a prior one |
-| `retract` | a withdrawn version/decision — an edge, never a delete |
+| `shared_to` | sharing + review authorization (`authorized_by`, reviewer grants) — references the subject by digest |
+| `promotes` | Frog observation → WeftMark authority promotion (see §4) |
+| `supersedes` | a new evidence/change-set version replacing a prior one |
+| `retracts` / `restores` | a withdrawn (or reinstated) version/decision — an edge, never a delete |
+
+Relation names follow the adopted **Q7** set in
+`artifacts/doc/plans/PROVENANCE-ENVELOPE.md` §3: `supersedes`, `retracts`,
+`restores`, `promotes`, `instantiates`, `shared_to`. `grants` stays open until a
+case needs it, so this doc uses `shared_to` for sharing today.
 
 Edge endpoints are the identifiers WeftMark already stores: change-set ids,
 evidence `producer.id` (`sylvae:run/<id>`, `opencode:session/<id>`), and
@@ -62,12 +67,12 @@ storage deletes — consistent with rbq (`storage.rs`: no sync propagates delete
 
 These extend the repo's security invariants and the integration board's §7:
 
-1. **WeftMark never writes Frog.** `promote` reads a Frog observation and writes
+1. **WeftMark never writes Frog.** `promotes` reads a Frog observation and writes
    a WeftMark edge; it never writes back to Frog's db. The projection is
    read-only and the Dash push is outbound-only (CLAUDE.md invariant 7).
-2. **Append-only.** Edges are never deleted; `supersede`/`retract` are new
+2. **Append-only.** Edges are never deleted; `supersedes`/`retracts` are new
    edges. The projection must not synthesize a deletion.
-3. **HITL only through the gateway.** A `grants`/`promote`/review edge that
+3. **HITL only through the gateway.** A `shared_to`/`promotes`/review edge that
    needs a human decision is applied only from an authenticated Dash response,
    validated against `COMMAND_KINDS` and strict id/actor patterns (invariant 11).
    The projection surfaces pending edges; it never self-approves.
@@ -100,6 +105,6 @@ These extend the repo's security invariants and the integration board's §7:
 - Does the edge read model extend `v1_change_sets` with additive fields, or get
   its own `v1_provenance` view? Leaning a separate view so Lineage can project
   the whole DAG, with change-set cards carrying a compact edge summary.
-- `grants`/`shared_to` for pieces sharing: does the edge carry the sealed-share
+- `shared_to` for pieces sharing (`grants` deferred, Q7): does the edge carry the sealed-share
   reference (`case_share` / `ragbaz.arendedelning/v1`) by digest only, so the
   projection never holds share plaintext? (Leaning yes.)
