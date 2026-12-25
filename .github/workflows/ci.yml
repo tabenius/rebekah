@@ -18,13 +18,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Test lease and evidence projections
-        run: python3 tools/test_governance_projection.py -v
       - uses: cachix/install-nix-action@v31
         with:
           # The baseline image and checks use public inputs only: Ephor is
           # opt-in and built in the ephor job below.
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Test lease and evidence projections
+        run: python3 tools/test_governance_projection.py -v
       - name: Check flake
         run: nix flake check --print-build-logs
       - name: Test OCI handoff and offline inspector
