@@ -17,6 +17,19 @@ class ProjectionTests(unittest.TestCase):
         self.assertEqual(turn_status(row, now=14), "stale")
         self.assertEqual(turn_status(row | dict(kind="claim"), now=14), "held")
 
+    def test_depth_limit_includes_cached_subtree(self):
+        proof = dict(commit="abc", observed_at=90, clean=True, live=True)
+        nodes = {"leaf": dict(children=[], required=["ci"], commit="abc", evidence={"ci": proof}),
+                 "shared": dict(children=["leaf"], required=[])}
+        for index in range(63):
+            child = str(index + 1) if index < 62 else "shared"
+            nodes[str(index)] = dict(children=[child], required=[])
+        for children in (["shared", "0"], ["0", "shared"]):
+            nodes["root"] = dict(children=children, required=[])
+            self.assertEqual(standing(nodes, "root", now=100, max_age=10), "stale")
+        nodes["root"]["children"] = ["shared", "1"]
+        self.assertEqual(standing(nodes, "root", now=100, max_age=10), "fresh")
+
     def test_shared_descendant(self):
         proof = dict(commit="abc", observed_at=90, clean=True, live=True)
         leaf = dict(children=[], required=["ci"], commit="abc", evidence={"ci": proof})
