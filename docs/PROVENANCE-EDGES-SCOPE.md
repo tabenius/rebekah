@@ -35,7 +35,7 @@ domain, dropped only on the read path (as link slots were in
 | `refines` / `derived_from` | change-set lineage / ancestry (draft → plan → task → change-set altitudes) |
 | `instantiates` | a change-set/piece created from a template (bound-template instance) |
 | `shared_to` | sharing + review authorization (`authorized_by`, reviewer grants) — references the subject by digest |
-| `promotes` | Frog observation → WeftMark authority promotion (see §4) |
+| `promotes` | **WeftMark authority node → the Frog observation** it was promoted from (Q7 edge direction; the operator starts *from* Frog, but the edge is not reversed — see §4) |
 | `supersedes` | a new evidence/change-set version replacing a prior one |
 | `retracts` / `restores` | a withdrawn (or reinstated) version/decision — an edge, never a delete |
 
@@ -49,12 +49,14 @@ evidence `producer.id` (`sylvae:run/<id>`, `opencode:session/<id>`), and
 `ArtifactReference(uri, digest)`. No new core schema — the id stays an opaque
 string, as with the producer-id convention.
 
-## 3. Cross-repo anchor to RS-1 (resolves board Q5)
+## 3. Cross-repo anchor to RS-1 (two chains; Q5 signing stays open)
 
-An edge's subject/artifact anchors to a **content digest**, not inline bytes:
-WeftMark's `ArtifactReference.digest` is the rbq `cas::ChunkRef.sha256` from the
-pieces & plans store (`RS-1`, `rebsync/docs/PIECES-PLANS-STORE.md`). This keeps
-the two chains distinct and non-duplicating:
+An edge's subject/artifact anchors to the **payload subject digest** — the
+SHA-256 of the complete payload bytes (`RS-1` §5, chunk-independent), surfaced as
+WeftMark's `ArtifactReference.digest` — never inline bytes, and **never the
+recipe digest** (`RS-1`, `rebsync/docs/PIECES-PLANS-STORE.md`; the multi-chunk
+subject is tracked in [rebsync#79](https://github.com/tabenius/rebsync/pull/79)).
+This keeps the two chains distinct and non-duplicating:
 
 - **rbq receipts** = integrity/preservation evidence (bytes intact, observed);
 - **`provenance.edge.v1`** = governed semantic authority (altitude, supersession).
@@ -68,8 +70,11 @@ storage deletes — consistent with rbq (`storage.rs`: no sync propagates delete
 These extend the repo's security invariants and the integration board's §7:
 
 1. **WeftMark never writes Frog.** `promotes` reads a Frog observation and writes
-   a WeftMark edge; it never writes back to Frog's db. The projection is
-   read-only and the Dash push is outbound-only (CLAUDE.md invariant 7).
+   a WeftMark edge; it never writes back to Frog's db. The edge direction is
+   **the new WeftMark authority node → the Frog observation** it was promoted
+   from (Q7): the operator starts *from* Frog, but the arrow is not reversed. The
+   projection is read-only and the Dash push is outbound-only (CLAUDE.md
+   invariant 7).
 2. **Append-only.** Edges are never deleted; `supersedes`/`retracts` are new
    edges. The projection must not synthesize a deletion.
 3. **HITL only through the gateway.** A `shared_to`/`promotes`/review edge that
@@ -100,8 +105,9 @@ These extend the repo's security invariants and the integration board's §7:
 
 ## 6. Open questions (track on the integration board)
 
-- **Q5** — edges vs. receipts: resolved here in §3 (two chains; edges anchor to
-  rbq digests). Confirm with RS-1.
+- **Q5** — edges vs. receipts: §3 settles the *two-chains* distinction (edges
+  anchor to the RS-1 payload subject digest), but Q5's **signing authority stays
+  open** — this scope adds none, matching `RS-1` §5. Confirm with RS-1.
 - Does the edge read model extend `v1_change_sets` with additive fields, or get
   its own `v1_provenance` view? Leaning a separate view so Lineage can project
   the whole DAG, with change-set cards carrying a compact edge summary.
