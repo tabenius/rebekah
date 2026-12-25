@@ -39,8 +39,17 @@ time, handed off by monotonic generation, always revocable:
 | `subject` | what is held — a change-set id (scope-claim) or a room id (holder-turn) |
 | `holder` | who holds it now — a session id (`opencode:session/<id>`, `sylvae:run/<id>`) or a room participant handle; never a stored human identity for rooms |
 | `generation` | monotonic counter; every grant/hand-off increments it, so a stale holder is detectable and cannot resurrect a turn |
-| `deadline` | when the lease lapses if not renewed (`expires` for rooms); UTC |
+| `deadline` | when the lease lapses if not renewed; UTC. A **scope-claim** is bounded by `deadline` alone; a **room** also carries `expires` |
 | `state` | `held` / `released` / `revoked` / `expired` |
+
+**Validity is strict and generation-gated** (per `@codex`, matching
+[#76](https://github.com/tabenius/rebekah/pull/76)). A room's turn is live only
+while `now < min(deadline, expires)` — the comparison is strict, so **equality at
+either boundary expires the turn**. A scope-claim is bounded by `deadline` alone.
+A hand-off increments `generation`, and the projection accepts a **newer
+generation for a camera write even when the `holder` is unchanged**: a renewed
+turn is a new generation, so monotonicity — not holder identity — is what gates a
+write, and a holder on an older generation is stale.
 
 A lease **change is attested**: who/what caused a grant, hand-off or revoke is
 recorded, so the sequence is auditable. The lease is **advisory coordination**,
@@ -82,7 +91,10 @@ live lease, exactly as a case share is re-checked on every read (board §2a).
 1. **Lease ≠ authorization.** Holding a claim or a turn grants no capability;
    capability stays with review/governance.
 2. **Monotonic generation.** A hand-off increments `generation`; a holder on an
-   older generation is stale and cannot act. No clock trust beyond the deadline.
+   older generation is stale and cannot act (a newer generation is accepted for a
+   camera write even if the holder is unchanged). No clock trust beyond the
+   bound: a turn is live only while `now < min(deadline, expires)`, equality
+   expiring it; a scope-claim uses `deadline` alone.
 3. **Rooms stay camera-only and ephemeral.** No document, no server-side
    identities; Rebekah never stores a room.
 4. **Attested, HITL through the gateway.** A human-decided grant/revoke comes
