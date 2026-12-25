@@ -75,6 +75,7 @@ dockerTools.buildLayeredImage {
     install -m 0555 ${./govern.sh} usr/local/bin/rebekah-govern
     install -m 0555 ${./sylvae-evidence.sh} usr/local/bin/rebekah-sylvae-evidence
     install -m 0555 ${./opencode-evidence.sh} usr/local/bin/rebekah-opencode-evidence
+    install -m 0555 ${./hypomnema-evac.sh} usr/local/bin/rebekah-hypomnema-push
     ln -s rebekah-entrypoint usr/local/bin/rebekah-doctor
     ln -s rebekah-entrypoint usr/local/bin/rebekah-health
 

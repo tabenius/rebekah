@@ -88,7 +88,7 @@
           shell = pkgs.runCommand "rebekah-shell-checks" {
             nativeBuildInputs = [ pkgs.shellcheck ];
           } ''
-            shellcheck --severity=warning ${./nix/entrypoint.sh} ${./nix/ephor-connector.sh} ${./nix/govern.sh} ${./tests/ephor-connector.sh} ${./tests/smoke.sh} ${./tests/gateway.sh} ${./tests/mcp-bridge.sh} ${./deploy/podman/rebekah-run}
+            shellcheck --severity=warning ${./nix/entrypoint.sh} ${./nix/ephor-connector.sh} ${./nix/govern.sh} ${./tests/ephor-connector.sh} ${./tests/smoke.sh} ${./tests/gateway.sh} ${./tests/mcp-bridge.sh} ${./nix/hypomnema-evac.sh} ${./tests/hypomnema-push.sh} ${./deploy/podman/rebekah-run}
             touch $out
           '';
           gateway = pkgs.runCommand "rebekah-gateway-check" {
