@@ -323,6 +323,7 @@ class PusherTest(unittest.TestCase):
             "system": "rebekah.system.v1",
             "attention": "rebekah.attention.v1",
             "change-sets": "rebekah.change-set-list.v1",
+            "provenance": "rebekah.provenance.v1",
             "change-requests": "rebekah.change-request-list.v1",
             "oversight": "rebekah.oversight.v1",
         "daily-agenda": "rebekah.daily-agenda.v1",
