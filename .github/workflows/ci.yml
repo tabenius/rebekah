@@ -25,6 +25,8 @@ jobs:
           # The baseline image and checks use public inputs only: Ephor is
           # opt-in and built in the ephor job below.
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Test lease and evidence projections
+        run: python3 tools/test_governance_projection.py -v
       - name: Check flake
         run: nix flake check --print-build-logs
       - name: Test OCI handoff and offline inspector
