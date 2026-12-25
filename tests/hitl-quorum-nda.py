@@ -184,6 +184,38 @@ class NdaGatePureTests(unittest.TestCase):
         self.assertEqual((ok, reason, who, subj), (True, "ok", B, "ab12"))
 
 
+class StepUpTests(unittest.TestCase):
+    """M1: a configured step-up verifier requires a bound signed assertion; the
+    bare passkeyConfirmed bool no longer suffices (fail closed)."""
+
+    @staticmethod
+    def verifier(assertion, *, actor, context):
+        return assertion.get("actor") == actor and assertion.get("context") == context
+
+    def test_bool_path_only_when_no_verifier(self):
+        self.assertTrue(gw._passkey_ok({"passkeyConfirmed": True}, None, actor=A, context="r1"))
+        self.assertFalse(gw._passkey_ok({"passkeyConfirmed": "yes"}, None, actor=A, context="r1"))
+
+    def test_bare_bool_rejected_when_verifier_configured(self):
+        self.assertFalse(gw._passkey_ok(
+            {"passkeyConfirmed": True}, self.verifier, actor=A, context="r1"))
+
+    def test_bound_assertion_passes_mismatch_fails(self):
+        self.assertTrue(gw._passkey_ok(
+            {"stepup": {"actor": A, "context": "r1"}}, self.verifier, actor=A, context="r1"))
+        self.assertFalse(gw._passkey_ok(
+            {"stepup": {"actor": B, "context": "r1"}}, self.verifier, actor=A, context="r1"))
+        self.assertFalse(gw._passkey_ok(
+            {"stepup": {"actor": A, "context": "rX"}}, self.verifier, actor=A, context="r1"))
+
+    def test_missing_assertion_or_verifier_raising_denies(self):
+        self.assertFalse(gw._passkey_ok({}, self.verifier, actor=A, context="r1"))
+
+        def boom(a, **k):
+            raise RuntimeError("x")
+        self.assertFalse(gw._passkey_ok({"stepup": {}}, boom, actor=A, context="r1"))
+
+
 def hold(**kw):
     return dict({"request_id": "h1", "status": "pending",
                  "deadline_ms": 10_000_000_000_000}, **kw)
@@ -251,6 +283,22 @@ class ApplyCommandGatingTests(unittest.TestCase):
         second, calls = self.apply(fake_cfg(), self.decide(actor=C), holds)
         self.assertEqual(second["error"], "not_pending")
         self.assertFalse(any(p == "/oversight/decide" for _, _, p, _ in calls))
+
+    def test_quorum_final_seat_requires_bound_stepup_when_verifier_configured(self):  # M1
+        cfg = fake_cfg()
+        cfg.stepup_verifier = (lambda a, *, actor, context:
+                               a.get("actor") == actor and a.get("context") == context)
+        # B + C seated; final A needs step-up to reach 3 of 3.
+        res, calls = self.apply(cfg, self.decide(actor=A), {"h1": full_hold([seat(B), seat(C)])})
+        self.assertEqual(res["error"], "quorum_not_met")  # bare bool no longer seats A
+        self.assertFalse(any(p == "/oversight/decide" for _, _, p, _ in calls))
+
+        cmd = {"id": "cmd-00000005", "kind": "oversight.decide", "requested_by": A,
+               "params": {"request_id": "h1", "decision": "approved", "rationale": "ok",
+                          "stepup": {"actor": A, "context": "r1"}}}
+        res2, calls2 = self.apply(cfg, cmd, {"h1": full_hold([seat(B), seat(C)])})
+        self.assertTrue(res2["ok"], res2)  # a bound step-up assertion seats A
+        self.assertTrue(any(p == "/oversight/decide" for _, _, p, _ in calls2))
 
     def test_nda_fail_closed_without_verifier(self):
         cmd = {"id": "cmd-00000002", "kind": "nda.authorize", "requested_by": A,

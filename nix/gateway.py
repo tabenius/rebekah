@@ -2115,7 +2115,28 @@ def count_quorum_seats(held, *, final_actor, final_passkey):
 SUBJECT_DIGEST_RE = re.compile(r"^[0-9a-f]{1,128}$")
 
 
-def evaluate_nda_gate(params, *, verifier, requester=None):
+def _passkey_ok(params, stepup_verifier, *, actor, context):
+    """Whether step-up (Q6 passkey) is confirmed for this actor and context.
+
+    M1 trust boundary: `passkeyConfirmed` arrives from Dash as a plain boolean, so
+    on its own it is only as strong as the authenticated Dash channel. When a
+    step-up verifier is configured the gateway instead requires a signed `stepup`
+    assertion the verifier binds to the actor and context, and the bare boolean no
+    longer suffices (fail closed); with no verifier it falls back to the boolean,
+    which is the documented limitation.
+    """
+    if callable(stepup_verifier):
+        assertion = params.get("stepup") if isinstance(params, dict) else None
+        if not isinstance(assertion, dict):
+            return False
+        try:
+            return stepup_verifier(assertion, actor=actor, context=context) is True
+        except Exception:
+            return False
+    return isinstance(params, dict) and params.get("passkeyConfirmed") is True
+
+
+def evaluate_nda_gate(params, *, verifier, stepup_verifier=None, requester=None):
     """Fail-closed NDA `authorized_by` + attestation gate (scope §3).
 
     Confidential access needs a passkey-confirmed named authorizer *and* an
@@ -2128,6 +2149,8 @@ def evaluate_nda_gate(params, *, verifier, requester=None):
     are passed to the verifier, which must confirm the signed statement covers
     them, so a valid attestation cannot be replayed onto another subject. And the
     authorizer may not be the requester (no self-authorized confidential share).
+    M1: the authorizer's step-up is confirmed through `_passkey_ok` (a configured
+    verifier requires a bound signed assertion, not a bare boolean).
     """
     if not isinstance(params, dict):
         return (False, "bad_params", None, None)
@@ -2136,11 +2159,11 @@ def evaluate_nda_gate(params, *, verifier, requester=None):
         return (False, "bad_authorized_by", None, None)
     if requester is not None and _canonical_actor(authorizer) == _canonical_actor(requester):
         return (False, "self_authorization", None, None)
-    if params.get("passkeyConfirmed") is not True:
-        return (False, "passkey_required", None, None)
     subject = params.get("subject_digest")
     if not isinstance(subject, str) or not SUBJECT_DIGEST_RE.match(subject):
         return (False, "bad_subject_digest", None, None)
+    if not _passkey_ok(params, stepup_verifier, actor=authorizer, context=subject):
+        return (False, "passkey_required", None, None)
     attestation = params.get("attestation")
     if not isinstance(attestation, dict):
         return (False, "attestation_required", None, None)
@@ -2212,7 +2235,8 @@ def apply_command(cfg, command, now_ms=None):
         # A separate, explicit governed step — the NDA draft is not itself
         # consent (scope §3). Fail-closed: no verified attestation, no access.
         ok, reason, authorizer, subject = evaluate_nda_gate(
-            params, verifier=getattr(cfg, "nda_attestation_verifier", None), requester=actor)
+            params, verifier=getattr(cfg, "nda_attestation_verifier", None),
+            stepup_verifier=getattr(cfg, "stepup_verifier", None), requester=actor)
         if not ok:
             result["error"] = reason
             return result
@@ -2292,8 +2316,11 @@ def apply_command(cfg, command, now_ms=None):
             # hold was just fetched pending and unexpired); a racing second final
             # finds it no longer pending above. A hold that under-specifies its
             # bindings is unverifiable and fails closed, never applied.
+            final_passkey = _passkey_ok(
+                params, getattr(cfg, "stepup_verifier", None),
+                actor=actor, context=held.get("revision"))
             seats, reason = count_quorum_seats(
-                held, final_actor=actor, final_passkey=params.get("passkeyConfirmed"))
+                held, final_actor=actor, final_passkey=final_passkey)
             if seats is None:
                 result.update(error="quorum_unverifiable", outcome=reason)
                 return result
