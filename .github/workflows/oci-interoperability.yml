@@ -49,40 +49,11 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
-      - name: Require authorized cross-repository read credential
+      - name: Verify pinned consumer and producer modules
         env:
-          READ_TOKEN: ${{ secrets.READ_TOKEN }}
-        run: |
-          if [ -z "$READ_TOKEN" ]; then
-            echo "::error::READ_TOKEN is missing or unavailable to this workflow. Configure a read-only credential for Pieces, Mouseion and Artifacts."
-            exit 1
-          fi
-      - name: Checkout Pieces (read-only)
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          repository: tabenius/pieces.ragbaz
-          ref: 035fea0fdd50a49bf58179d2bacc6d1f491ac97d
-          # Pieces #32 merged into main after all CI workflows passed.
-          token: ${{ secrets.READ_TOKEN }}
-          path: consumers/pieces.ragbaz
-          persist-credentials: false
-      - name: Checkout Mouseion (read-only)
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          repository: tabenius/Mouseion
-          # The contract branch merged as Mouseion#9 (2026-10-30) and was deleted.
-          ref: 42c5b2fd5c19bfed521d8605f817255c4f13ef92
-          token: ${{ secrets.READ_TOKEN }}
-          path: consumers/Mouseion
-          persist-credentials: false
-      - name: Checkout Artifacts producer (read-only)
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          repository: tabenius/artifacts
-          ref: 1f8d7fdbc46f5f6993f14d876518e306812609e1
-          token: ${{ secrets.READ_TOKEN }}
-          path: consumers/artifacts
-          persist-credentials: false
+          READ_TOKEN: ${{ secrets.OCI_CONSUMERS_READ_TOKEN || secrets.READ_TOKEN }}
+          PUBLIC_TOKEN: ${{ github.token }}
+        run: python3 tools/oci_pins.py
       - name: Run cross-repository OCI consumer smoke test
         run: node tools/oci_consumer_e2e.mjs consumers/pieces.ragbaz consumers/Mouseion
       - name: Qualify actual Artifacts producer against Rebekah and both consumers
