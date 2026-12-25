@@ -57,6 +57,10 @@ jobs:
         run: python3 tests/correlation-spine.py
       - name: Test the provenance edge projection (RB-1)
         run: python3 tests/provenance-edges.py
+      - name: Test computed-up evidence freshness (RB-3)
+        run: python3 tests/evidence-freshness.py
+      - name: Test HITL quorum and the NDA attestation gate (RB-3)
+        run: python3 tests/hitl-quorum-nda.py
       - name: Test the forge secret plumbing
         run: python3 tests/forge-secret.py
       - name: Test deployment rollback and promotion

@@ -49,6 +49,7 @@ import subprocess
 import sys
 import threading
 import time
+import unicodedata
 from datetime import datetime, timezone
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -1558,6 +1559,25 @@ def _change_set_tasks(kanban):
     return links
 
 
+def _bound_task_counts(kanban):
+    """Distinct valid bound-task count per change set, *uncapped*.
+
+    `_change_set_tasks` caps each change set's list at 20 for display. The
+    evidence rollup needs the true descendant count so a truncated list can
+    never be mistaken for exhaustive and reported `proven` (fail-closed).
+    Applies the same field validation and task-id dedupe, minus the cap.
+    """
+    counts = {}
+    for link in kanban.get("task_change_set_links") or []:
+        if not isinstance(link, dict):
+            continue
+        task, change_set, state = link.get("task_id"), link.get("change_set_id"), link.get("binding_state")
+        if not all(isinstance(v, str) and 0 < len(v) <= 200 for v in (task, change_set, state)):
+            continue
+        counts.setdefault(change_set, set()).add(task)
+    return {cs: len(ts) for cs, ts in counts.items()}
+
+
 def v1_changesets(kanban):
     stale = not isinstance(kanban, dict)
     items = []
@@ -1579,6 +1599,86 @@ def v1_changesets(kanban):
             })
     return {
         "schema": "rebekah.change-set-list.v1",
+        "observed_at": _iso_now(),
+        "source": "rebekah-gateway",
+        "count": len(items),
+        "stale": stale,
+        "items": items,
+    }
+
+
+def _evidence_counts(card):
+    """(required, current) from a card's evidence, or None if absent/malformed.
+
+    None is *unknown*, not zero: the rollup must never read a missing count as
+    satisfied. Bools and out-of-range values are rejected, never coerced.
+    """
+    if not isinstance(card, dict):
+        return None
+    ev = card.get("evidence")
+    if not isinstance(ev, dict):
+        return None
+    total, current = ev.get("total"), ev.get("current")
+    if (isinstance(total, int) and not isinstance(total, bool)
+            and isinstance(current, int) and not isinstance(current, bool)
+            and 0 <= current <= total <= 100000):
+        return (total, current)
+    return None
+
+
+def v1_evidence(kanban):
+    """RB-3 computed-up evidence freshness: a change set is only as proven as its
+    *descendants'* live evidence, never asserted top-down (prototype 09).
+
+    For each change set, roll required/current evidence up from its own card and
+    its bound tasks (the same links `v1_changesets` reads). A missing or
+    malformed descendant count is `unknown` and **lowers** the standing to
+    `incomplete` -- it is never fabricated to `proven`. Read-only, bounded; an
+    absent kanban is marked stale, never invented. WeftMark stays the authority;
+    this computes the rollup from what it already projects.
+    """
+    stale = not isinstance(kanban, dict)
+    items = []
+    if not stale:
+        plan = {}
+        for card in kanban.get("plan_cards") or []:
+            if isinstance(card, dict) and isinstance(card.get("id"), str):
+                plan[card["id"]] = card
+        tasks = _change_set_tasks(kanban)
+        true_counts = _bound_task_counts(kanban)
+        for card in (kanban.get("cards") or []):
+            if not isinstance(card, dict) or card.get("kind") != "change_set":
+                continue
+            if len(items) >= 200:
+                break
+            cid = card.get("id")
+            bound = tasks.get(cid, [])
+            required = current = 0
+            complete = True
+            # A truncated descendant list is never exhaustive: if WeftMark bound
+            # more tasks than the (capped) projection carries, evidence cannot be
+            # proven from what we see here (fail-closed), whatever the counts we
+            # do have say.
+            if true_counts.get(cid, len(bound)) > len(bound):
+                complete = False
+            for counts in [_evidence_counts(card)] + [
+                    _evidence_counts(plan.get(t["id"])) for t in bound]:
+                if counts is None:
+                    complete = False
+                else:
+                    required += counts[0]
+                    current += counts[1]
+            proven = complete and required > 0 and current >= required
+            items.append({
+                "id": cid,
+                "standing": "proven" if proven else "incomplete",
+                "required": required,
+                "current": current,
+                "descendants": true_counts.get(cid, len(bound)),
+                "complete_evidence": complete,
+            })
+    return {
+        "schema": "rebekah.evidence.v1",
         "observed_at": _iso_now(),
         "source": "rebekah-gateway",
         "count": len(items),
@@ -1889,7 +1989,8 @@ CHAIN_HASH_RE = re.compile(r"^[0-9a-f]{64}$")
 CHANGE_SET_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$")
 QUEUE_RE = re.compile(r"^[A-Za-z0-9._-]{1,80}$")
 ACTOR_RE = re.compile(r"^[^\s@]{1,64}@[^\s@]{1,190}$")
-COMMAND_KINDS = ("oversight.decide", "oversight.defer", "oversight.escalate", "review.record")
+COMMAND_KINDS = ("oversight.decide", "oversight.defer", "oversight.escalate",
+                 "review.record", "nda.authorize")
 
 
 def _reason(value, limit=2000):
@@ -1991,6 +2092,178 @@ def _decision_chain(action):
     return {"entry_id": entry_id, "entry_hash": entry_hash}
 
 
+def _hold_quorum(held):
+    """The policy quorum for a hold: distinct approvers required before it applies.
+
+    Absent or <=1 means the current single-approval shape (RB-3 hardcodes no
+    number; quorum is policy). Bounded; a bool or non-int is treated as 1.
+    """
+    policy = held.get("policy") if isinstance(held, dict) else None
+    q = policy.get("quorum") if isinstance(policy, dict) else None
+    if isinstance(q, bool) or not isinstance(q, int) or q < 1:
+        return 1
+    return min(q, 64)
+
+
+def _canonical_actor(actor):
+    """A canonical identity for a seat: NFKC-folded and casefolded, so the same
+    human cannot fill two seats via case or compatibility-homoglyph variants
+    (H4). Not an authorization check -- only a dedup key."""
+    return unicodedata.normalize("NFKC", actor).casefold()
+
+
+QUORUM_BINDINGS = ("revision", "subject", "policy_version", "originator")
+MAX_APPROVALS = 256
+
+
+def quorum_context(held):
+    """The (revision, subject, policy_version, originator) a quorum binds to, or
+    (None, reason) when the hold under-specifies any of them.
+
+    Fail closed (H1/H2): quorum needs all four as explicit non-empty strings, so a
+    seat can never bind to a `None` wildcard and the originator is always known
+    (and thus always excludable). `subject` falls back to the hold's request id.
+    """
+    if not isinstance(held, dict):
+        return (None, "bad_hold")
+    policy = held.get("policy") if isinstance(held.get("policy"), dict) else {}
+    values = {
+        "revision": held.get("revision"),
+        "subject": held.get("subject") if held.get("subject") is not None else held.get("request_id"),
+        "policy_version": policy.get("version"),
+        "originator": held.get("requested_by"),
+    }
+    for key in QUORUM_BINDINGS:
+        if not isinstance(values[key], str) or not values[key]:
+            return (None, "quorum_missing_" + key)
+    return (values, "ok")
+
+
+def _quorum_seat(approval, *, revision, subject, policy_version, originator):
+    """The canonical actor a valid approval seats, else None — the quorum rule.
+
+    A seat counts only when the approval is a well-formed actor that is not the
+    originator (never self-approved), is passkey-confirmed (Q6), is not revoked,
+    is **chain-anchored** (carries a verifiable `decision_evidence` entry, so a
+    bare list item cannot fake a seat — H3), and binds by **exact** match to the
+    hold's current revision, subject and policy version — `None` is never a
+    wildcard (H1). Returns the canonical identity used to dedup seats (H4).
+    """
+    if not isinstance(approval, dict):
+        return None
+    actor = approval.get("actor")
+    if not isinstance(actor, str) or not ACTOR_RE.match(actor):
+        return None
+    if _canonical_actor(actor) == _canonical_actor(originator):
+        return None
+    if approval.get("passkeyConfirmed") is not True:
+        return None
+    if approval.get("revoked") is True:
+        return None
+    if approval.get("revision") != revision:
+        return None
+    if approval.get("subject") != subject:
+        return None
+    if approval.get("policy_version") != policy_version:
+        return None
+    if _chain_link(approval)[0] is None:
+        return None
+    return _canonical_actor(actor)
+
+
+def count_quorum_seats(held, *, final_actor, final_passkey):
+    """Distinct seated approver identities for the hold's bound (revision, subject,
+    policy), counting its chain-anchored approvals plus the final approver.
+
+    Returns (seats, "ok"), or (None, reason) when the hold under-specifies its
+    quorum bindings — the caller treats None as fail-closed (unverifiable), never
+    as met. The originator is never a seat. The final approver is the applying
+    decision (chained by Ephor on application), so it needs no prior chain entry,
+    but must still be passkey-confirmed and not the originator.
+    """
+    ctx, reason = quorum_context(held)
+    if ctx is None:
+        return (None, reason)
+    seats = set()
+    approvals = held.get("approvals")
+    if isinstance(approvals, list):
+        for approval in approvals[:MAX_APPROVALS]:
+            actor = _quorum_seat(approval, **ctx)
+            if actor:
+                seats.add(actor)
+    if (isinstance(final_actor, str) and ACTOR_RE.match(final_actor)
+            and final_passkey is True
+            and _canonical_actor(final_actor) != _canonical_actor(ctx["originator"])):
+        seats.add(_canonical_actor(final_actor))
+    return (seats, "ok")
+
+
+SUBJECT_DIGEST_RE = re.compile(r"^[0-9a-f]{1,128}$")
+
+
+def _passkey_ok(params, stepup_verifier, *, actor, context):
+    """Whether step-up (Q6 passkey) is confirmed for this actor and context.
+
+    M1 trust boundary: `passkeyConfirmed` arrives from Dash as a plain boolean, so
+    on its own it is only as strong as the authenticated Dash channel. When a
+    step-up verifier is configured the gateway instead requires a signed `stepup`
+    assertion the verifier binds to the actor and context, and the bare boolean no
+    longer suffices (fail closed); with no verifier it falls back to the boolean,
+    which is the documented limitation.
+    """
+    if callable(stepup_verifier):
+        assertion = params.get("stepup") if isinstance(params, dict) else None
+        if not isinstance(assertion, dict):
+            return False
+        try:
+            return stepup_verifier(assertion, actor=actor, context=context) is True
+        except Exception:
+            return False
+    return isinstance(params, dict) and params.get("passkeyConfirmed") is True
+
+
+def evaluate_nda_gate(params, *, verifier, stepup_verifier=None, requester=None):
+    """Fail-closed NDA `authorized_by` + attestation gate (scope §3).
+
+    Confidential access needs a passkey-confirmed named authorizer *and* an
+    attestation the verifier accepts (an allowed signer, pinned fingerprint). With
+    no verifier configured nothing is granted. Returns (ok, reason, authorized_by,
+    subject_digest). An NDA draft is never itself consent; the bytes never appear
+    here -- only a subject digest.
+
+    H5: the attestation is bound to *this* (subject_digest, authorized_by) — they
+    are passed to the verifier, which must confirm the signed statement covers
+    them, so a valid attestation cannot be replayed onto another subject. And the
+    authorizer may not be the requester (no self-authorized confidential share).
+    M1: the authorizer's step-up is confirmed through `_passkey_ok` (a configured
+    verifier requires a bound signed assertion, not a bare boolean).
+    """
+    if not isinstance(params, dict):
+        return (False, "bad_params", None, None)
+    authorizer = params.get("authorized_by")
+    if not isinstance(authorizer, str) or not ACTOR_RE.match(authorizer):
+        return (False, "bad_authorized_by", None, None)
+    if requester is not None and _canonical_actor(authorizer) == _canonical_actor(requester):
+        return (False, "self_authorization", None, None)
+    subject = params.get("subject_digest")
+    if not isinstance(subject, str) or not SUBJECT_DIGEST_RE.match(subject):
+        return (False, "bad_subject_digest", None, None)
+    if not _passkey_ok(params, stepup_verifier, actor=authorizer, context=subject):
+        return (False, "passkey_required", None, None)
+    attestation = params.get("attestation")
+    if not isinstance(attestation, dict):
+        return (False, "attestation_required", None, None)
+    if not callable(verifier):
+        return (False, "attestation_unverifiable", None, None)  # fail closed
+    try:
+        verified = verifier(attestation, subject_digest=subject, authorized_by=authorizer)
+    except Exception:
+        return (False, "attestation_error", None, None)
+    if verified is not True:
+        return (False, "attestation_invalid", None, None)
+    return (True, "ok", authorizer, subject)
+
+
 def apply_command(cfg, command, now_ms=None):
     """Apply one decision from Dash; returns {id, ok, outcome?, error?, chain?}."""
     cid = command.get("id") if isinstance(command, dict) else None
@@ -2044,6 +2317,35 @@ def apply_command(cfg, command, now_ms=None):
         _decision_outcome(cfg, command, intent, result)
         return result
 
+    if kind == "nda.authorize":
+        # A separate, explicit governed step — the NDA draft is not itself
+        # consent (scope §3). Fail-closed: no verified attestation, no access.
+        ok, reason, authorizer, subject = evaluate_nda_gate(
+            params, verifier=getattr(cfg, "nda_attestation_verifier", None),
+            stepup_verifier=getattr(cfg, "stepup_verifier", None), requester=actor)
+        if not ok:
+            result["error"] = reason
+            return result
+        try:
+            intent = _decision_intent(
+                cfg, command, operation=kind,
+                details={"authorized_by": authorizer, "subject_digest": subject})
+        except Exception:
+            result["error"] = "audit_unavailable"
+            return result
+        # Record a digest-anchored shared_to edge (RB-1) carrying authorized_by —
+        # never the confidential bytes or a key.
+        try:
+            _nostoi_event(
+                cfg, kind="rebekah.nda.authorized", actor=actor, subject=subject,
+                body={"schema": "provenance.edge.v1", "kind": "shared_to",
+                      "subject": subject, "authorized_by": authorizer, "command_id": cid})
+            result.update(ok=True, outcome="authorized")
+        except Exception:
+            result["error"] = "edge_unavailable"
+        _decision_outcome(cfg, command, intent, result)
+        return result
+
     request_id = params.get("request_id")
     if not isinstance(request_id, str) or not REQUEST_ID_RE.match(request_id):
         result["error"] = "bad_request_id"
@@ -2092,6 +2394,43 @@ def apply_command(cfg, command, now_ms=None):
             # Past its deadline a hold defaults to deny; never approve it late.
             result["error"] = "deadline_passed"
             return result
+        quorum = _hold_quorum(held)
+        if decision == "approved" and quorum > 1:
+            # Quorum generalises the single approval: N distinct approvers, each
+            # passkey-confirmed, chain-anchored and bound to this revision/subject
+            # /policy, none the originator. Re-checked here at application (the
+            # hold was just fetched pending and unexpired); a racing second final
+            # finds it no longer pending above. A hold that under-specifies its
+            # bindings is unverifiable and fails closed, never applied.
+            ctx, reason = quorum_context(held)
+            if ctx is None:
+                result.update(error="quorum_unverifiable", outcome=reason)
+                return result
+            # The applying actor is recorded as the reviewer sent to Ephor, so it
+            # must itself clear step-up and not be the originator -- enforced
+            # *independently* of whether the stored approvals already seat quorum.
+            # Otherwise a fully-seated hold could be driven to a decision by an
+            # unverified or self-approving final actor whose lost seat the prior
+            # approvals silently cover (fail-closed, not fail-open).
+            final_passkey = _passkey_ok(
+                params, getattr(cfg, "stepup_verifier", None),
+                actor=actor, context=held.get("revision"))
+            if final_passkey is not True:
+                result["error"] = "stepup_required"
+                return result
+            if (not isinstance(actor, str) or not ACTOR_RE.match(actor)
+                    or _canonical_actor(actor) == _canonical_actor(ctx["originator"])):
+                result["error"] = "self_application"
+                return result
+            seats, reason = count_quorum_seats(
+                held, final_actor=actor, final_passkey=final_passkey)
+            if seats is None:
+                result.update(error="quorum_unverifiable", outcome=reason)
+                return result
+            if len(seats) < quorum:
+                result.update(error="quorum_not_met",
+                              outcome="quorum_%d_of_%d" % (len(seats), quorum))
+                return result
         path = "/oversight/decide"
         body = {"request_id": request_id, "decision": decision,
                 "reviewer": actor, "rationale": rationale}
@@ -2344,6 +2683,13 @@ def make_handler(cfg, auth):
             if self._authed() is None:
                 return
             self._json(200, v1_changesets(fetch_kanban(cfg)))
+
+        # /api/v1/evidence projects RB-3 computed-up evidence freshness: a
+        # read-only, bounded per-change-set standing rolled up from descendants.
+        def _serve_v1_evidence(self):
+            if self._authed() is None:
+                return
+            self._json(200, v1_evidence(fetch_kanban(cfg)))
 
         # /api/v1/provenance projects the provenance.edge.v1 edges WeftMark
         # already implies (RB-1): a read-only, bounded edge list, same envelope
@@ -2622,6 +2968,9 @@ def make_handler(cfg, auth):
             if raw_path in ("/api/v1/change-requests", "/api/v1/change-requests/"):
                 self._serve_v1_change_requests()
                 return
+            if raw_path in ("/api/v1/evidence", "/api/v1/evidence/"):
+                self._serve_v1_evidence()
+                return
             if raw_path in ("/api/v1/provenance", "/api/v1/provenance/"):
                 self._serve_v1_provenance()
                 return
@@ -2858,6 +3207,7 @@ class DashPusher:
             "attention": v1_attention(kanban),
             "change-sets": v1_changesets(kanban),
             "provenance": v1_provenance(kanban),
+            "evidence": v1_evidence(kanban),
             "oversight": v1_oversight(self.cfg),
             "daily-agenda": v1_daily_agenda(self.cfg),
             "change-requests": v1_change_requests(self.cfg),

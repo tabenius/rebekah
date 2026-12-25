@@ -275,6 +275,53 @@ for _ in $(seq 1 90); do
       done
     fi
 
+    # RB-3 governance gates (quorum, NDA) are enforced by the shipped gateway
+    # module itself. Assert the image's own python3 can load it (so e.g.
+    # unicodedata is present in the minimal image) and that both gates fail
+    # closed. No Dash is needed: these are module-level decision functions,
+    # exercised against the installed /usr/local/lib/rebekah/gateway.py.
+    gw_py="$("$runtime" exec "$name" grep -oE '/nix/store/[^ ]+/bin/python3' \
+      /usr/local/bin/rebekah-gateway | head -n1)"
+    if [[ -z "$gw_py" ]]; then
+      printf 'failed: could not find the gateway python interpreter in the image\n' >&2
+      exit 1
+    fi
+    if ! "$runtime" exec -i "$name" "$gw_py" - <<'PY'
+import importlib.util
+spec = importlib.util.spec_from_file_location("gw", "/usr/local/lib/rebekah/gateway.py")
+gw = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(gw)
+# H1/H2: an under-specified quorum hold is unverifiable, never met.
+seats, reason = gw.count_quorum_seats(
+    {"request_id": "h1", "policy": {"quorum": 2}}, final_actor="a@x", final_passkey=True)
+assert seats is None and reason.startswith("quorum_missing_"), (seats, reason)
+# A fully-bound hold seats distinct chain-anchored approvers; originator never seats.
+seat = {"actor": "b@x", "revision": "r1", "subject": "s1", "policy_version": "p1",
+        "passkeyConfirmed": True, "decision_evidence": {"entry_id": "e-b", "hash": "a" * 64}}
+hold = {"request_id": "h1", "revision": "r1", "subject": "s1", "requested_by": "orig@x",
+        "policy": {"quorum": 2, "version": "p1"}, "approvals": [seat]}
+seats, reason = gw.count_quorum_seats(hold, final_actor="a@x", final_passkey=True)
+assert seats == {"b@x", "a@x"}, (seats, reason)
+# H3: an approval with no chain reference does not seat.
+nochain = dict(hold, approvals=[dict(seat, decision_evidence=None)])
+seats, _ = gw.count_quorum_seats(nochain, final_actor="a@x", final_passkey=True)
+assert seats == {"a@x"}, seats
+# H4: case / homoglyph variants collapse to one identity.
+assert gw._canonical_actor("ALICE@x") == "alice@x"
+# H5: the NDA gate fails closed with no verifier, and rejects self-authorization.
+nda = {"authorized_by": "b@x", "passkeyConfirmed": True,
+       "subject_digest": "ab12", "attestation": {}}
+ok, why, *_ = gw.evaluate_nda_gate(nda, verifier=None)
+assert not ok and why == "attestation_unverifiable", why
+ok, why, *_ = gw.evaluate_nda_gate(nda, verifier=lambda a, **k: True, requester="b@x")
+assert not ok and why == "self_authorization", why
+print("ok")
+PY
+    then
+      printf 'failed: the shipped gateway did not enforce the RB-3 governance gates\n' >&2
+      exit 1
+    fi
+
     if [[ "$smoke_ephor" == 1 ]]; then
       # Ephor's MCP gate, from OpenCode's side (UID 10002): its injected config
       # names the gate, a held tool call waits (-32002) and shows up for review
@@ -424,7 +471,7 @@ for _ in $(seq 1 90); do
     else
       printf 'ok: Ephor absent: nothing fails, and asking for governance fails closed\n'
     fi
-    printf 'ok: core services, service isolation, authenticated gateway, SQLite login, web console, oversight view, scoped secrets, restart, and clean stop are healthy\n'
+    printf 'ok: core services, service isolation, authenticated gateway, SQLite login, web console, oversight view, fail-closed governance gates, scoped secrets, restart, and clean stop are healthy\n'
     exit 0
   fi
   if [[ "$("$runtime" inspect -f '{{.State.Running}}' "$name")" != true ]]; then
