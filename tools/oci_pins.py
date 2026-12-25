@@ -2,6 +2,7 @@
 import hashlib
 import os
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import urllib.error
 import urllib.request
 
@@ -36,7 +37,8 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args):
         return None
 
-def main():
+
+def fetch_inputs(staging: Path):
     opener = urllib.request.build_opener(NoRedirect)
     for repo, ref, path, digest in INPUTS:
         token = os.environ.get("PUBLIC_TOKEN" if repo == "tabenius/artifacts" else "READ_TOKEN")
@@ -48,15 +50,27 @@ def main():
         )
         try:
             with opener.open(request, timeout=30) as response:
-                data = response.read(1024 * 1024)
+                data = response.read(1024 * 1024 + 1)
         except urllib.error.HTTPError as error:
             raise SystemExit(f"{repo}: HTTP {error.code}. Check the pinned commit and Contents: read access.") from None
-        if hashlib.sha256(data).hexdigest() != digest:
+        if len(data) > 1024 * 1024 or hashlib.sha256(data).hexdigest() != digest:
             raise SystemExit(f"Unexpected bytes for {repo}/{path}")
-        target = Path("consumers") / repo.split("/")[1] / path
+        target = staging / repo.split("/")[1] / path
         target.parent.mkdir(parents=True, exist_ok=True)
         with target.open("xb") as output:
             output.write(data)
+
+
+def main():
+    destination = Path("consumers")
+    if destination.exists():
+        raise SystemExit("Expected a clean checkout without a consumers directory")
+    # Keep incomplete inputs private and publish the verified set in one rename.
+    with TemporaryDirectory(dir=".") as temporary:
+        staging = Path(temporary) / "consumers"
+        fetch_inputs(staging)
+        staging.rename(destination)
+
 
 if __name__ == "__main__":
     main()
