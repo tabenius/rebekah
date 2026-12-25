@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def launch(secrets):
     with tempfile.TemporaryDirectory() as directory:
         fake = Path(directory) / "podman"
-        fake.write_text('#!/bin/sh\n'
+        fake.write_text('#!/bin/sh\n[ "$1 $2" = "container exists" ] && exit 1\n'
                         'if [ "$1 $2" = "secret exists" ]; then case " $SECRETS " in *" $3 "*) exit 0;; esac; exit 1; fi\n'
                         'if [ "$1" = run ]; then printf "%s\\n" "$@"; fi\n')
         fake.chmod(0o755)
