@@ -1,0 +1,44 @@
+{
+  "$schema": "https://ragbaz.cc/schemas/ragbaz.component.schema.json",
+  "schemaVersion": "0.2.0",
+  "identity": {
+    "id": "ragbaz.rebekah",
+    "name": "Rebekah",
+    "repository": "tabenius/rebekah",
+    "owner": "ragbaz",
+    "lifecycle": "prototype"
+  },
+  "capabilities": {
+    "provides": [
+      {
+        "id": "agent.reproducible-runtime",
+        "label": "Reproducible self-hosted runtime for agentic work",
+        "version": "0.1.0",
+        "supportTier": "prototype",
+        "description": "A reproducible image with supervised services, gateway views and explicit operator-controlled workspaces."
+      }
+    ]
+  },
+  "dependencies": [
+    {
+      "componentId": "ragbaz.dash",
+      "kind": "runtime",
+      "reason": "Dash is the operator control plane for instance Work/Review views and connector approvals."
+    },
+    {
+      "componentId": "ragbaz.mneme",
+      "kind": "runtime",
+      "optional": true,
+      "reason": "Hypomnema evacuation uses the mneme owner CLI to build, verify and push explicit recovery bundles; no shell client is installed here."
+    },
+    {
+      "componentId": "ragbaz.rebeqah",
+      "kind": "runtime",
+      "optional": true,
+      "reason": "The optional Dash transport uses rbq and rebekah-dash-pair with connector-only RBQ grants; no object-store authority is implied."
+    }
+  ],
+  "docs": {
+    "readme": "README.md"
+  }
+}
