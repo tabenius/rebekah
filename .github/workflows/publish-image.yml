@@ -24,21 +24,22 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write   # attach the tarball to a release on tag builds
-  packages: write   # push the image to GHCR
+  contents: read
 
 jobs:
   publish:
     permissions:
-      contents: write
-      packages: write
-      id-token: write
+      contents: write   # attach the tarball to a release on tag builds
+      packages: write   # push the image to GHCR
+      id-token: write   # sign the release manifest
     timeout-minutes: 60
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
-      - uses: cachix/install-nix-action@v31
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
         with:
           # The published image is the baseline: public inputs only, no Ephor
           # (opt-in, built from a private source, never pushed to GHCR here).
@@ -59,10 +60,10 @@ jobs:
       - name: Compute image ref (lowercased owner)
         id: ref
         run: |
-          repo_lc=$(printf '%s' "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+          repo_lc=$(printf '%s' "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')
           echo "image=ghcr.io/${repo_lc}" >> "$GITHUB_OUTPUT"
-          if [ "${{ github.ref_type }}" = "tag" ]; then
-            echo "primary=${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            echo "primary=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
           else
             echo "primary=latest" >> "$GITHUB_OUTPUT"
           fi
@@ -76,9 +77,10 @@ jobs:
           IMAGE: ${{ steps.ref.outputs.image }}
           PRIMARY: ${{ steps.ref.outputs.primary }}
           SHA_TAG: ${{ steps.ref.outputs.sha }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -eu
-          skopeo login ghcr.io -u "${{ github.actor }}" -p "${{ secrets.GITHUB_TOKEN }}"
+          printf '%s' "$GHCR_TOKEN" | skopeo login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           # result is docker-archive:<gzip tar>; skopeo reads it directly.
           skopeo copy "docker-archive:$(readlink -f result)" "docker://${IMAGE}:${PRIMARY}"
           skopeo copy "docker://${IMAGE}:${PRIMARY}" "docker://${IMAGE}:${SHA_TAG}"
@@ -95,7 +97,7 @@ jobs:
       - name: Generate source-bound R2 release manifest
         if: github.ref_type == 'tag'
         run: python3 scripts/registry-release-manifest.py
-      - uses: sigstore/cosign-installer@v3
+      - uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
         if: github.ref_type == 'tag'
       - name: Sign public OCI release manifest
         if: github.ref_type == 'tag'
@@ -103,7 +105,7 @@ jobs:
 
       - name: Attach tarball to release
         if: github.ref_type == 'tag'
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           files: |
             rebekah-image.tar.gz
@@ -119,15 +121,20 @@ jobs:
   # every later push checks it still is.
   # Without EPHOR_READ_TOKEN (a fork, a public mirror) the job skips itself.
   publish-ephor:
+    permissions:
+      contents: read
+      packages: write   # push to the private GHCR package
     timeout-minutes: 60
     runs-on: ubuntu-latest
     env:
       HAS_EPHOR_TOKEN: ${{ secrets.EPHOR_READ_TOKEN != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
         if: env.HAS_EPHOR_TOKEN == 'true'
 
-      - uses: cachix/install-nix-action@v31
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
         if: env.HAS_EPHOR_TOKEN == 'true'
         with:
           github_access_token: ${{ secrets.EPHOR_READ_TOKEN }}
@@ -147,11 +154,11 @@ jobs:
         if: env.HAS_EPHOR_TOKEN == 'true'
         id: ref
         run: |
-          owner_lc=$(printf '%s' "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          owner_lc=$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
           echo "path=${owner_lc}/rebekah-ephor" >> "$GITHUB_OUTPUT"
           echo "image=ghcr.io/${owner_lc}/rebekah-ephor" >> "$GITHUB_OUTPUT"
-          if [ "${{ github.ref_type }}" = "tag" ]; then
-            echo "primary=${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            echo "primary=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
           else
             echo "primary=latest" >> "$GITHUB_OUTPUT"
           fi
@@ -168,6 +175,7 @@ jobs:
           PKG: ${{ steps.ref.outputs.path }}
           PRIMARY: ${{ steps.ref.outputs.primary }}
           SHA_TAG: ${{ steps.ref.outputs.sha }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -eu
           # What GHCR tells an anonymous client asking to pull:
@@ -186,7 +194,7 @@ jobs:
             403) echo "::error::${IMAGE} does not exist; a first push from a workflow creates it public. Create it and set it private first (see the comment on this job)."; exit 1 ;;
             *)   echo "::error::Could not confirm ${IMAGE} is private (GHCR answered '${state}'); not pushing."; exit 1 ;;
           esac
-          skopeo login ghcr.io -u "${{ github.actor }}" -p "${{ secrets.GITHUB_TOKEN }}"
+          printf '%s' "$GHCR_TOKEN" | skopeo login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           skopeo copy "docker-archive:$(readlink -f result)" "docker://${IMAGE}:${PRIMARY}"
           skopeo copy "docker://${IMAGE}:${PRIMARY}" "docker://${IMAGE}:${SHA_TAG}"
           state="$(anonymous)"
