@@ -1902,7 +1902,8 @@ CHAIN_HASH_RE = re.compile(r"^[0-9a-f]{64}$")
 CHANGE_SET_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$")
 QUEUE_RE = re.compile(r"^[A-Za-z0-9._-]{1,80}$")
 ACTOR_RE = re.compile(r"^[^\s@]{1,64}@[^\s@]{1,190}$")
-COMMAND_KINDS = ("oversight.decide", "oversight.defer", "oversight.escalate", "review.record")
+COMMAND_KINDS = ("oversight.decide", "oversight.defer", "oversight.escalate",
+                 "review.record", "nda.authorize")
 
 
 def _reason(value, limit=2000):
@@ -2004,6 +2005,108 @@ def _decision_chain(action):
     return {"entry_id": entry_id, "entry_hash": entry_hash}
 
 
+def _hold_quorum(held):
+    """The policy quorum for a hold: distinct approvers required before it applies.
+
+    Absent or <=1 means the current single-approval shape (RB-3 hardcodes no
+    number; quorum is policy). Bounded; a bool or non-int is treated as 1.
+    """
+    policy = held.get("policy") if isinstance(held, dict) else None
+    q = policy.get("quorum") if isinstance(policy, dict) else None
+    if isinstance(q, bool) or not isinstance(q, int) or q < 1:
+        return 1
+    return min(q, 64)
+
+
+def _quorum_seat(approval, *, revision, subject, policy_version, originator):
+    """The actor a valid approval seats, else None — the quorum rule, per seat.
+
+    A seat counts only when it is a well-formed actor that is not the action's
+    originator (never self-approved), is passkey-confirmed (Q6), is not revoked,
+    and binds to the hold's *current* (revision, subject, policy version): if the
+    revision changed between seats, earlier-revision seats no longer count.
+    """
+    if not isinstance(approval, dict):
+        return None
+    actor = approval.get("actor")
+    if not isinstance(actor, str) or not ACTOR_RE.match(actor):
+        return None
+    if originator is not None and actor == originator:
+        return None
+    if approval.get("passkeyConfirmed") is not True:
+        return None
+    if approval.get("revoked") is True:
+        return None
+    if approval.get("revision") != revision:
+        return None
+    if approval.get("subject") not in (None, subject):
+        return None
+    if policy_version is not None and approval.get("policy_version") not in (None, policy_version):
+        return None
+    return actor
+
+
+def count_quorum_seats(held, *, final_actor, final_passkey):
+    """Distinct valid approver actors for the hold's current (revision, subject,
+    policy), counting its recorded approvals plus the final approver. The action's
+    originator is never a seat. Returns the set of distinct seated actors.
+    """
+    revision = held.get("revision")
+    subject = held.get("subject") if held.get("subject") is not None else held.get("request_id")
+    policy = held.get("policy") if isinstance(held.get("policy"), dict) else {}
+    policy_version = policy.get("version")
+    originator = held.get("requested_by") if isinstance(held.get("requested_by"), str) else None
+    seats = set()
+    for approval in held.get("approvals") or []:
+        actor = _quorum_seat(approval, revision=revision, subject=subject,
+                             policy_version=policy_version, originator=originator)
+        if actor:
+            seats.add(actor)
+    final = _quorum_seat(
+        {"actor": final_actor, "passkeyConfirmed": final_passkey, "revision": revision,
+         "subject": subject, "policy_version": policy_version},
+        revision=revision, subject=subject, policy_version=policy_version, originator=originator)
+    if final:
+        seats.add(final)
+    return seats
+
+
+SUBJECT_DIGEST_RE = re.compile(r"^[0-9a-f]{1,128}$")
+
+
+def evaluate_nda_gate(params, *, verifier):
+    """Fail-closed NDA `authorized_by` + attestation gate (scope §3).
+
+    Confidential access needs a passkey-confirmed named authorizer *and* an
+    attestation the verifier accepts (an allowed signer, pinned fingerprint). With
+    no verifier configured nothing is granted. Returns (ok, reason, authorized_by,
+    subject_digest). An NDA draft is never itself consent; the bytes never appear
+    here -- only a subject digest.
+    """
+    if not isinstance(params, dict):
+        return (False, "bad_params", None, None)
+    authorizer = params.get("authorized_by")
+    if not isinstance(authorizer, str) or not ACTOR_RE.match(authorizer):
+        return (False, "bad_authorized_by", None, None)
+    if params.get("passkeyConfirmed") is not True:
+        return (False, "passkey_required", None, None)
+    subject = params.get("subject_digest")
+    if not isinstance(subject, str) or not SUBJECT_DIGEST_RE.match(subject):
+        return (False, "bad_subject_digest", None, None)
+    attestation = params.get("attestation")
+    if not isinstance(attestation, dict):
+        return (False, "attestation_required", None, None)
+    if not callable(verifier):
+        return (False, "attestation_unverifiable", None, None)  # fail closed
+    try:
+        verified = verifier(attestation)
+    except Exception:
+        return (False, "attestation_error", None, None)
+    if verified is not True:
+        return (False, "attestation_invalid", None, None)
+    return (True, "ok", authorizer, subject)
+
+
 def apply_command(cfg, command, now_ms=None):
     """Apply one decision from Dash; returns {id, ok, outcome?, error?, chain?}."""
     cid = command.get("id") if isinstance(command, dict) else None
@@ -2057,6 +2160,34 @@ def apply_command(cfg, command, now_ms=None):
         _decision_outcome(cfg, command, intent, result)
         return result
 
+    if kind == "nda.authorize":
+        # A separate, explicit governed step — the NDA draft is not itself
+        # consent (scope §3). Fail-closed: no verified attestation, no access.
+        ok, reason, authorizer, subject = evaluate_nda_gate(
+            params, verifier=getattr(cfg, "nda_attestation_verifier", None))
+        if not ok:
+            result["error"] = reason
+            return result
+        try:
+            intent = _decision_intent(
+                cfg, command, operation=kind,
+                details={"authorized_by": authorizer, "subject_digest": subject})
+        except Exception:
+            result["error"] = "audit_unavailable"
+            return result
+        # Record a digest-anchored shared_to edge (RB-1) carrying authorized_by —
+        # never the confidential bytes or a key.
+        try:
+            _nostoi_event(
+                cfg, kind="rebekah.nda.authorized", actor=actor, subject=subject,
+                body={"schema": "provenance.edge.v1", "kind": "shared_to",
+                      "subject": subject, "authorized_by": authorizer, "command_id": cid})
+            result.update(ok=True, outcome="authorized")
+        except Exception:
+            result["error"] = "edge_unavailable"
+        _decision_outcome(cfg, command, intent, result)
+        return result
+
     request_id = params.get("request_id")
     if not isinstance(request_id, str) or not REQUEST_ID_RE.match(request_id):
         result["error"] = "bad_request_id"
@@ -2105,6 +2236,18 @@ def apply_command(cfg, command, now_ms=None):
             # Past its deadline a hold defaults to deny; never approve it late.
             result["error"] = "deadline_passed"
             return result
+        quorum = _hold_quorum(held)
+        if decision == "approved" and quorum > 1:
+            # Quorum generalises the single approval: N distinct approvers, each
+            # passkey-confirmed and bound to this revision, none the originator.
+            # Re-checked here at application (the hold was just fetched pending and
+            # unexpired); a racing second final finds it no longer pending above.
+            seats = count_quorum_seats(
+                held, final_actor=actor, final_passkey=params.get("passkeyConfirmed"))
+            if len(seats) < quorum:
+                result.update(error="quorum_not_met",
+                              outcome="quorum_%d_of_%d" % (len(seats), quorum))
+                return result
         path = "/oversight/decide"
         body = {"request_id": request_id, "decision": decision,
                 "reviewer": actor, "rationale": rationale}
