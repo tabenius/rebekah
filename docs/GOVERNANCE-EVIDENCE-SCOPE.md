@@ -43,9 +43,18 @@ decision may require **N distinct approvers** before it applies.
 - Each approval is a `review.record` through the gateway, carrying the approver
   and (per Q6) `passkeyConfirmed`. The gateway counts **distinct** approvers
   against the policy's quorum; the same actor cannot fill two seats.
-- The decision applies **once**, only when quorum is met and the hold has not
-  expired. A withdrawn approval drops the count (an append-only `retracts`
-  edge on that approval, per RB-1 — the record is kept).
+- **Each approval and attestation binds to the same decision revision, subject,
+  and policy version** (per `@codex`). A seat counts only for the exact
+  (revision, subject, policy) it was cast against; if the **revision changes
+  between seats**, the earlier seats no longer count and quorum must be re-formed
+  on the new revision. This stops a decision from being assembled across
+  different versions of what is being decided.
+- **At application** the gateway re-checks, atomically, that the hold is still
+  pending and unexpired, that no approval was revoked, and that the seats are
+  distinct actors on the current revision — so **two racing final approvals**
+  cannot both apply. The decision applies **once**; a withdrawn approval drops
+  the count (an append-only `retracts` edge on that approval, per RB-1 — the
+  record is kept).
 - Quorum size is **policy**, surfaced by Ephor's policy (`nix/ephor-policy.json`
   governs which tool calls wait for a person); RB-3 does not hardcode a number.
 - Still **never self-approved**, still gateway-only, still single-application.
@@ -82,6 +91,11 @@ top-down (prototype 09; `artifacts/doc/plans/PROVENANCE-ALTITUDES.md`):
   (`v1_change_sets`, `v1_attention`) as additive fields — no
   `weftmark.kanban-projection.v0` bump. WeftMark remains the authority; Rebekah
   only computes the rollup from what it projects.
+- **The rollup is path- and order-independent.** A **shared evidence subtree
+  reached at two depths, in either traversal order** (the case [#76](https://github.com/tabenius/rebekah/pull/76)
+  now covers) must compute the same standing — the node is counted by identity,
+  not by the path that reached it, so no evidence is double-counted and the
+  result does not depend on traversal order.
 
 ## 5. Invariants (keep)
 
@@ -103,6 +117,10 @@ top-down (prototype 09; `artifacts/doc/plans/PROVENANCE-ALTITUDES.md`):
 1. **This doc.**
 2. **Quorum** in the gateway's decision path (distinct-approver count against
    Ephor policy), unit-tested like `tests/dash-push.py` / `tests/hitl`.
+   Fixtures (`@codex`): a **revision changed between seats** (earlier seats stop
+   counting; quorum re-forms on the new revision), and **two racing final
+   approvals** (only one applies; expiry, revocation and distinct-actor are
+   re-checked at application).
 3. **NDA gate** (`authorized_by` + attestation verification) reusing the signer
    /fingerprint check; fail-closed tests.
 4. **Computed-up freshness** rollup as additive projection fields; validated in
