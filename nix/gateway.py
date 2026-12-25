@@ -1587,6 +1587,78 @@ def v1_changesets(kanban):
     }
 
 
+def _evidence_counts(card):
+    """(required, current) from a card's evidence, or None if absent/malformed.
+
+    None is *unknown*, not zero: the rollup must never read a missing count as
+    satisfied. Bools and out-of-range values are rejected, never coerced.
+    """
+    if not isinstance(card, dict):
+        return None
+    ev = card.get("evidence")
+    if not isinstance(ev, dict):
+        return None
+    total, current = ev.get("total"), ev.get("current")
+    if (isinstance(total, int) and not isinstance(total, bool)
+            and isinstance(current, int) and not isinstance(current, bool)
+            and 0 <= current <= total <= 100000):
+        return (total, current)
+    return None
+
+
+def v1_evidence(kanban):
+    """RB-3 computed-up evidence freshness: a change set is only as proven as its
+    *descendants'* live evidence, never asserted top-down (prototype 09).
+
+    For each change set, roll required/current evidence up from its own card and
+    its bound tasks (the same links `v1_changesets` reads). A missing or
+    malformed descendant count is `unknown` and **lowers** the standing to
+    `incomplete` -- it is never fabricated to `proven`. Read-only, bounded; an
+    absent kanban is marked stale, never invented. WeftMark stays the authority;
+    this computes the rollup from what it already projects.
+    """
+    stale = not isinstance(kanban, dict)
+    items = []
+    if not stale:
+        plan = {}
+        for card in kanban.get("plan_cards") or []:
+            if isinstance(card, dict) and isinstance(card.get("id"), str):
+                plan[card["id"]] = card
+        tasks = _change_set_tasks(kanban)
+        for card in (kanban.get("cards") or []):
+            if not isinstance(card, dict) or card.get("kind") != "change_set":
+                continue
+            if len(items) >= 200:
+                break
+            cid = card.get("id")
+            required = current = 0
+            complete = True
+            for counts in [_evidence_counts(card)] + [
+                    _evidence_counts(plan.get(t["id"])) for t in tasks.get(cid, [])]:
+                if counts is None:
+                    complete = False
+                else:
+                    required += counts[0]
+                    current += counts[1]
+            proven = complete and required > 0 and current >= required
+            items.append({
+                "id": cid,
+                "standing": "proven" if proven else "incomplete",
+                "required": required,
+                "current": current,
+                "descendants": len(tasks.get(cid, [])),
+                "complete_evidence": complete,
+            })
+    return {
+        "schema": "rebekah.evidence.v1",
+        "observed_at": _iso_now(),
+        "source": "rebekah-gateway",
+        "count": len(items),
+        "stale": stale,
+        "items": items,
+    }
+
+
 def v1_change_requests(cfg):
     """Enumerate open change requests from configured forges.
 
@@ -2286,6 +2358,13 @@ def make_handler(cfg, auth):
                 return
             self._json(200, v1_changesets(fetch_kanban(cfg)))
 
+        # /api/v1/evidence projects RB-3 computed-up evidence freshness: a
+        # read-only, bounded per-change-set standing rolled up from descendants.
+        def _serve_v1_evidence(self):
+            if self._authed() is None:
+                return
+            self._json(200, v1_evidence(fetch_kanban(cfg)))
+
         def _serve_v1_change_requests(self):
             if self._authed() is None:
                 return
@@ -2555,6 +2634,9 @@ def make_handler(cfg, auth):
             if raw_path in ("/api/v1/change-requests", "/api/v1/change-requests/"):
                 self._serve_v1_change_requests()
                 return
+            if raw_path in ("/api/v1/evidence", "/api/v1/evidence/"):
+                self._serve_v1_evidence()
+                return
             if raw_path.startswith("/api/v1/change-sets/"):
                 cs_id = urllib.parse.unquote(raw_path[len("/api/v1/change-sets/"):]).strip("/")
                 if not cs_id or "/" in cs_id:
@@ -2787,6 +2869,7 @@ class DashPusher:
             "system": v1_system(self.cfg, self.auth),
             "attention": v1_attention(kanban),
             "change-sets": v1_changesets(kanban),
+            "evidence": v1_evidence(kanban),
             "oversight": v1_oversight(self.cfg),
             "daily-agenda": v1_daily_agenda(self.cfg),
             "change-requests": v1_change_requests(self.cfg),
