@@ -49,6 +49,7 @@ import subprocess
 import sys
 import threading
 import time
+import unicodedata
 from datetime import datetime, timezone
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -2018,20 +2019,56 @@ def _hold_quorum(held):
     return min(q, 64)
 
 
-def _quorum_seat(approval, *, revision, subject, policy_version, originator):
-    """The actor a valid approval seats, else None — the quorum rule, per seat.
+def _canonical_actor(actor):
+    """A canonical identity for a seat: NFKC-folded and casefolded, so the same
+    human cannot fill two seats via case or compatibility-homoglyph variants
+    (H4). Not an authorization check -- only a dedup key."""
+    return unicodedata.normalize("NFKC", actor).casefold()
 
-    A seat counts only when it is a well-formed actor that is not the action's
+
+QUORUM_BINDINGS = ("revision", "subject", "policy_version", "originator")
+MAX_APPROVALS = 256
+
+
+def quorum_context(held):
+    """The (revision, subject, policy_version, originator) a quorum binds to, or
+    (None, reason) when the hold under-specifies any of them.
+
+    Fail closed (H1/H2): quorum needs all four as explicit non-empty strings, so a
+    seat can never bind to a `None` wildcard and the originator is always known
+    (and thus always excludable). `subject` falls back to the hold's request id.
+    """
+    if not isinstance(held, dict):
+        return (None, "bad_hold")
+    policy = held.get("policy") if isinstance(held.get("policy"), dict) else {}
+    values = {
+        "revision": held.get("revision"),
+        "subject": held.get("subject") if held.get("subject") is not None else held.get("request_id"),
+        "policy_version": policy.get("version"),
+        "originator": held.get("requested_by"),
+    }
+    for key in QUORUM_BINDINGS:
+        if not isinstance(values[key], str) or not values[key]:
+            return (None, "quorum_missing_" + key)
+    return (values, "ok")
+
+
+def _quorum_seat(approval, *, revision, subject, policy_version, originator):
+    """The canonical actor a valid approval seats, else None — the quorum rule.
+
+    A seat counts only when the approval is a well-formed actor that is not the
     originator (never self-approved), is passkey-confirmed (Q6), is not revoked,
-    and binds to the hold's *current* (revision, subject, policy version): if the
-    revision changed between seats, earlier-revision seats no longer count.
+    is **chain-anchored** (carries a verifiable `decision_evidence` entry, so a
+    bare list item cannot fake a seat — H3), and binds by **exact** match to the
+    hold's current revision, subject and policy version — `None` is never a
+    wildcard (H1). Returns the canonical identity used to dedup seats (H4).
     """
     if not isinstance(approval, dict):
         return None
     actor = approval.get("actor")
     if not isinstance(actor, str) or not ACTOR_RE.match(actor):
         return None
-    if originator is not None and actor == originator:
+    if _canonical_actor(actor) == _canonical_actor(originator):
         return None
     if approval.get("passkeyConfirmed") is not True:
         return None
@@ -2039,42 +2076,46 @@ def _quorum_seat(approval, *, revision, subject, policy_version, originator):
         return None
     if approval.get("revision") != revision:
         return None
-    if approval.get("subject") not in (None, subject):
+    if approval.get("subject") != subject:
         return None
-    if policy_version is not None and approval.get("policy_version") not in (None, policy_version):
+    if approval.get("policy_version") != policy_version:
         return None
-    return actor
+    if _chain_link(approval)[0] is None:
+        return None
+    return _canonical_actor(actor)
 
 
 def count_quorum_seats(held, *, final_actor, final_passkey):
-    """Distinct valid approver actors for the hold's current (revision, subject,
-    policy), counting its recorded approvals plus the final approver. The action's
-    originator is never a seat. Returns the set of distinct seated actors.
+    """Distinct seated approver identities for the hold's bound (revision, subject,
+    policy), counting its chain-anchored approvals plus the final approver.
+
+    Returns (seats, "ok"), or (None, reason) when the hold under-specifies its
+    quorum bindings — the caller treats None as fail-closed (unverifiable), never
+    as met. The originator is never a seat. The final approver is the applying
+    decision (chained by Ephor on application), so it needs no prior chain entry,
+    but must still be passkey-confirmed and not the originator.
     """
-    revision = held.get("revision")
-    subject = held.get("subject") if held.get("subject") is not None else held.get("request_id")
-    policy = held.get("policy") if isinstance(held.get("policy"), dict) else {}
-    policy_version = policy.get("version")
-    originator = held.get("requested_by") if isinstance(held.get("requested_by"), str) else None
+    ctx, reason = quorum_context(held)
+    if ctx is None:
+        return (None, reason)
     seats = set()
-    for approval in held.get("approvals") or []:
-        actor = _quorum_seat(approval, revision=revision, subject=subject,
-                             policy_version=policy_version, originator=originator)
-        if actor:
-            seats.add(actor)
-    final = _quorum_seat(
-        {"actor": final_actor, "passkeyConfirmed": final_passkey, "revision": revision,
-         "subject": subject, "policy_version": policy_version},
-        revision=revision, subject=subject, policy_version=policy_version, originator=originator)
-    if final:
-        seats.add(final)
-    return seats
+    approvals = held.get("approvals")
+    if isinstance(approvals, list):
+        for approval in approvals[:MAX_APPROVALS]:
+            actor = _quorum_seat(approval, **ctx)
+            if actor:
+                seats.add(actor)
+    if (isinstance(final_actor, str) and ACTOR_RE.match(final_actor)
+            and final_passkey is True
+            and _canonical_actor(final_actor) != _canonical_actor(ctx["originator"])):
+        seats.add(_canonical_actor(final_actor))
+    return (seats, "ok")
 
 
 SUBJECT_DIGEST_RE = re.compile(r"^[0-9a-f]{1,128}$")
 
 
-def evaluate_nda_gate(params, *, verifier):
+def evaluate_nda_gate(params, *, verifier, requester=None):
     """Fail-closed NDA `authorized_by` + attestation gate (scope §3).
 
     Confidential access needs a passkey-confirmed named authorizer *and* an
@@ -2082,12 +2123,19 @@ def evaluate_nda_gate(params, *, verifier):
     no verifier configured nothing is granted. Returns (ok, reason, authorized_by,
     subject_digest). An NDA draft is never itself consent; the bytes never appear
     here -- only a subject digest.
+
+    H5: the attestation is bound to *this* (subject_digest, authorized_by) — they
+    are passed to the verifier, which must confirm the signed statement covers
+    them, so a valid attestation cannot be replayed onto another subject. And the
+    authorizer may not be the requester (no self-authorized confidential share).
     """
     if not isinstance(params, dict):
         return (False, "bad_params", None, None)
     authorizer = params.get("authorized_by")
     if not isinstance(authorizer, str) or not ACTOR_RE.match(authorizer):
         return (False, "bad_authorized_by", None, None)
+    if requester is not None and _canonical_actor(authorizer) == _canonical_actor(requester):
+        return (False, "self_authorization", None, None)
     if params.get("passkeyConfirmed") is not True:
         return (False, "passkey_required", None, None)
     subject = params.get("subject_digest")
@@ -2099,7 +2147,7 @@ def evaluate_nda_gate(params, *, verifier):
     if not callable(verifier):
         return (False, "attestation_unverifiable", None, None)  # fail closed
     try:
-        verified = verifier(attestation)
+        verified = verifier(attestation, subject_digest=subject, authorized_by=authorizer)
     except Exception:
         return (False, "attestation_error", None, None)
     if verified is not True:
@@ -2164,7 +2212,7 @@ def apply_command(cfg, command, now_ms=None):
         # A separate, explicit governed step — the NDA draft is not itself
         # consent (scope §3). Fail-closed: no verified attestation, no access.
         ok, reason, authorizer, subject = evaluate_nda_gate(
-            params, verifier=getattr(cfg, "nda_attestation_verifier", None))
+            params, verifier=getattr(cfg, "nda_attestation_verifier", None), requester=actor)
         if not ok:
             result["error"] = reason
             return result
@@ -2239,11 +2287,16 @@ def apply_command(cfg, command, now_ms=None):
         quorum = _hold_quorum(held)
         if decision == "approved" and quorum > 1:
             # Quorum generalises the single approval: N distinct approvers, each
-            # passkey-confirmed and bound to this revision, none the originator.
-            # Re-checked here at application (the hold was just fetched pending and
-            # unexpired); a racing second final finds it no longer pending above.
-            seats = count_quorum_seats(
+            # passkey-confirmed, chain-anchored and bound to this revision/subject
+            # /policy, none the originator. Re-checked here at application (the
+            # hold was just fetched pending and unexpired); a racing second final
+            # finds it no longer pending above. A hold that under-specifies its
+            # bindings is unverifiable and fails closed, never applied.
+            seats, reason = count_quorum_seats(
                 held, final_actor=actor, final_passkey=params.get("passkeyConfirmed"))
+            if seats is None:
+                result.update(error="quorum_unverifiable", outcome=reason)
+                return result
             if len(seats) < quorum:
                 result.update(error="quorum_not_met",
                               outcome="quorum_%d_of_%d" % (len(seats), quorum))
