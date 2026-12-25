@@ -250,7 +250,7 @@ class AgendaTests(unittest.TestCase):
 
     def test_launcher_mounts_directory_read_only(self):
         fake = self.directory / "podman"
-        fake.write_text('#!/bin/sh\nif [ "$1" = run ]; then printf "%s\\n" "$@"; fi\n')
+        fake.write_text('#!/bin/sh\n[ "$1 $2" = "container exists" ] && exit 1\nif [ "$1" = run ]; then printf "%s\\n" "$@"; fi\n')
         fake.chmod(0o755)
         # The fixture image declares no agenda contract, so the launcher's
         # pre-start check is opted out of here; it has its own tests below.
@@ -270,7 +270,7 @@ class AgendaTests(unittest.TestCase):
         # the launcher runs `run --rm --name <name> ...`. Only the former is
         # made to fail, so the test exercises the check rather than the launch.
         stub.write_text(
-            '#!/bin/sh\n'
+            '#!/bin/sh\n[ "$1 $2" = "container exists" ] && exit 1\n'
             'for arg in "$@"; do [ "$arg" = --entrypoint ] && exit "${STUB_IMAGE_READ:-0}"; done\n'
             'if [ "$1" = run ]; then printf "LAUNCHED\\n"; fi\n'
             'exit 0\n')
@@ -291,7 +291,7 @@ class AgendaTests(unittest.TestCase):
 
     def test_launcher_runs_the_contract_check_only_when_an_agenda_is_mounted(self):
         stub = self.directory / "podman"
-        stub.write_text('#!/bin/sh\nif [ "$1" = run ]; then printf "LAUNCHED\\n"; fi\nexit 0\n')
+        stub.write_text('#!/bin/sh\n[ "$1 $2" = "container exists" ] && exit 1\nif [ "$1" = run ]; then printf "LAUNCHED\\n"; fi\nexit 0\n')
         stub.chmod(0o755)
         no_agenda = subprocess.run(["bash", str(ROOT / "deploy/podman/rebekah-run")], capture_output=True, text=True,
             env={**os.environ, "PATH": str(self.directory) + ":" + os.environ["PATH"],

@@ -54,7 +54,9 @@ class LoggingTests(unittest.TestCase):
 
     def test_idle_kanban_cache_does_not_slow_oversight(self):
         now = [100]
-        cfg = SimpleNamespace(dash_url='http://127.0.0.1', dash_push_key='test', dash_poll=30)
+        # A real Config, as tests/dash-push.py builds it, so new settings keep their defaults.
+        cfg = gw.Config({'REBEKAH_DASH_URL': 'http://127.0.0.1', 'REBEKAH_DASH_PUSH_KEY': 'test',
+                         'REBEKAH_DASH_POLL_INTERVAL': '30'})
         pusher = gw.DashPusher(cfg, None, clock=lambda: now[0])
         names = ['v1_system', 'v1_attention', 'v1_changesets', 'v1_daily_agenda',
                  'v1_change_requests', 'v1_frog_kanban']
