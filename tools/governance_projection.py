@@ -39,13 +39,14 @@ def standing(nodes, root, *, now, max_age):
             and len(nodes) <= 1024 and isinstance(root, str)):
         return "stale"
     visiting = set()
-    proven = set()
+    # A shared subtree can be reached with different remaining depth budgets.
+    heights = {}
 
     def fresh(key, depth):
         if depth > 64 or key in visiting or not key:
             return False
-        if key in proven:
-            return True
+        if key in heights:
+            return depth + heights[key] <= 64
         node = nodes.get(key)
         if not isinstance(node, dict):
             return False
@@ -73,7 +74,7 @@ def standing(nodes, root, *, now, max_age):
         if not all(fresh(child, depth + 1) for child in children):
             return False
         visiting.remove(key)
-        proven.add(key)
+        heights[key] = max((1 + heights[child] for child in children), default=0)
         return True
 
     return "fresh" if fresh(root, 0) else "stale"
