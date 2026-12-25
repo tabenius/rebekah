@@ -2,9 +2,9 @@
 
 rustPlatform.buildRustPackage {
   pname = "rbq";
-  version = "0.1.4";
+  version = "0.1.5";
   inherit src;
-  cargoHash = "sha256-CZZluzawPbgVEoRKPXyPYlIx38GtlgbbO1Y+Q5ewwhs=";
+  cargoHash = lib.fakeHash;
   cargoBuildFlags = [ "-p" "rebsync-cli" "--bin" "rbq" ];
   # Pairing requires an explicit credential backend and a Worker test fixture;
   # the owned source suite and image integration tests exercise that boundary.
