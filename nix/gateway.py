@@ -1660,6 +1660,65 @@ def v1_evidence(kanban):
     }
 
 
+def _frog_subjects(kanban):
+    """task id -> the subject digest of the Frog observation it was promoted from.
+
+    Read straight from the task's `frog_snapshot` source; a task with no such
+    source, or whose digest is malformed, yields None rather than a guess. The
+    digest anchors the observation (RS-1 subject), never inline bytes.
+    """
+    subjects = {}
+    for card in kanban.get("plan_cards") or []:
+        if not isinstance(card, dict) or not isinstance(card.get("id"), str):
+            continue
+        for src in card.get("sources") or []:
+            if isinstance(src, dict) and src.get("kind") == "frog_snapshot":
+                digest = src.get("digest")
+                subjects[card["id"]] = digest if (isinstance(digest, str)
+                    and re.fullmatch(r"[0-9a-f]{1,128}", digest)) else None
+                break
+    return subjects
+
+
+def v1_provenance(kanban):
+    """Read-only projection of the `provenance.edge.v1` edges WeftMark already
+    implies (RB-1). Authority stays with WeftMark; this surfaces edges, it owns
+    no ledger and writes nothing (CLAUDE.md invariant 7, Dash push outbound-only).
+
+    From each change-set <- bound-task record (the same links `v1_changesets`
+    reads), one edge: a Frog-sourced task is a `promotes` edge from the WeftMark
+    authority node to the Frog observation (Q7 direction: authority -> observation,
+    anchored to the observation's subject digest), and never a write back to Frog;
+    any other task is a `derived_from` edge (change set derived from the task).
+    Bounded and deduped by `_change_set_tasks`; an older WeftMark without links
+    simply yields no edges, never a fabricated one.
+    """
+    stale = not isinstance(kanban, dict)
+    edges = []
+    if not stale:
+        tasks = _change_set_tasks(kanban)
+        subjects = _frog_subjects(kanban)
+        for change_set in sorted(tasks):
+            for task in tasks[change_set]:
+                if len(edges) >= 500:
+                    break
+                if task["frog"]:
+                    edges.append({"schema": "provenance.edge.v1", "kind": "promotes",
+                        "from": change_set, "to": task["id"],
+                        "subject": subjects.get(task["id"]), "frog": True})
+                else:
+                    edges.append({"schema": "provenance.edge.v1", "kind": "derived_from",
+                        "from": change_set, "to": task["id"], "subject": None, "frog": False})
+    return {
+        "schema": "rebekah.provenance.v1",
+        "observed_at": _iso_now(),
+        "source": "rebekah-gateway",
+        "count": len(edges),
+        "stale": stale,
+        "edges": edges,
+    }
+
+
 def v1_change_requests(cfg):
     """Enumerate open change requests from configured forges.
 
@@ -2588,6 +2647,14 @@ def make_handler(cfg, auth):
                 return
             self._json(200, v1_evidence(fetch_kanban(cfg)))
 
+        # /api/v1/provenance projects the provenance.edge.v1 edges WeftMark
+        # already implies (RB-1): a read-only, bounded edge list, same envelope
+        # as the other v1 views; authority stays with WeftMark.
+        def _serve_v1_provenance(self):
+            if self._authed() is None:
+                return
+            self._json(200, v1_provenance(fetch_kanban(cfg)))
+
         def _serve_v1_change_requests(self):
             if self._authed() is None:
                 return
@@ -2860,6 +2927,9 @@ def make_handler(cfg, auth):
             if raw_path in ("/api/v1/evidence", "/api/v1/evidence/"):
                 self._serve_v1_evidence()
                 return
+            if raw_path in ("/api/v1/provenance", "/api/v1/provenance/"):
+                self._serve_v1_provenance()
+                return
             if raw_path.startswith("/api/v1/change-sets/"):
                 cs_id = urllib.parse.unquote(raw_path[len("/api/v1/change-sets/"):]).strip("/")
                 if not cs_id or "/" in cs_id:
@@ -3092,6 +3162,7 @@ class DashPusher:
             "system": v1_system(self.cfg, self.auth),
             "attention": v1_attention(kanban),
             "change-sets": v1_changesets(kanban),
+            "provenance": v1_provenance(kanban),
             "evidence": v1_evidence(kanban),
             "oversight": v1_oversight(self.cfg),
             "daily-agenda": v1_daily_agenda(self.cfg),
