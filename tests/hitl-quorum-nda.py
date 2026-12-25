@@ -276,6 +276,30 @@ class ApplyCommandGatingTests(unittest.TestCase):
         self.assertTrue(res["ok"], res)
         self.assertTrue(any(p == "/oversight/decide" for _, _, p, _ in calls))
 
+    def test_fully_seated_hold_still_requires_applying_actor_stepup(self):  # P1 (@codex)
+        # Three prior approvals already seat quorum (3 of 3). The originator then
+        # applies with passkeyConfirmed false: the lost final seat must NOT be
+        # silently covered by the prior seats -- refused, never sent to Ephor.
+        holds = {"h1": full_hold([seat(A), seat(B), seat(C)])}
+        res, calls = self.apply(fake_cfg(), self.decide(actor=ORIG, passkey=False), holds)
+        self.assertEqual(res["error"], "stepup_required")
+        self.assertFalse(any(p == "/oversight/decide" for _, _, p, _ in calls))
+
+    def test_fully_seated_hold_rejects_originator_applying(self):  # P1 (@codex)
+        # Even with a passkey, the originator may not apply a fully-seated hold:
+        # the recorded reviewer must be a non-originator, independent of quorum.
+        holds = {"h1": full_hold([seat(A), seat(B), seat(C)])}
+        res, calls = self.apply(fake_cfg(), self.decide(actor=ORIG, passkey=True), holds)
+        self.assertEqual(res["error"], "self_application")
+        self.assertFalse(any(p == "/oversight/decide" for _, _, p, _ in calls))
+
+    def test_fully_seated_hold_applies_for_verified_nonoriginator(self):  # P1
+        # The legitimate counterpart: a passkey-confirmed non-originator applies.
+        holds = {"h1": full_hold([seat(A), seat(B), seat(C)])}
+        res, calls = self.apply(fake_cfg(), self.decide(actor="d@x", passkey=True), holds)
+        self.assertTrue(res["ok"], res)
+        self.assertTrue(any(p == "/oversight/decide" for _, _, p, _ in calls))
+
     def test_two_racing_finals_only_one_applies(self):
         holds = {"h1": full_hold([seat(B)], policy={"quorum": 2, "version": "pol-1"})}
         first, _ = self.apply(fake_cfg(), self.decide(actor=A), holds)
@@ -290,7 +314,9 @@ class ApplyCommandGatingTests(unittest.TestCase):
                                a.get("actor") == actor and a.get("context") == context)
         # B + C seated; final A needs step-up to reach 3 of 3.
         res, calls = self.apply(cfg, self.decide(actor=A), {"h1": full_hold([seat(B), seat(C)])})
-        self.assertEqual(res["error"], "quorum_not_met")  # bare bool no longer seats A
+        # The applying actor must clear step-up independently, before the seat
+        # count -- a bare bool fails that even though B + C already seat quorum.
+        self.assertEqual(res["error"], "stepup_required")
         self.assertFalse(any(p == "/oversight/decide" for _, _, p, _ in calls))
 
         cmd = {"id": "cmd-00000005", "kind": "oversight.decide", "requested_by": A,

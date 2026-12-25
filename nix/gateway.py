@@ -1559,6 +1559,25 @@ def _change_set_tasks(kanban):
     return links
 
 
+def _bound_task_counts(kanban):
+    """Distinct valid bound-task count per change set, *uncapped*.
+
+    `_change_set_tasks` caps each change set's list at 20 for display. The
+    evidence rollup needs the true descendant count so a truncated list can
+    never be mistaken for exhaustive and reported `proven` (fail-closed).
+    Applies the same field validation and task-id dedupe, minus the cap.
+    """
+    counts = {}
+    for link in kanban.get("task_change_set_links") or []:
+        if not isinstance(link, dict):
+            continue
+        task, change_set, state = link.get("task_id"), link.get("change_set_id"), link.get("binding_state")
+        if not all(isinstance(v, str) and 0 < len(v) <= 200 for v in (task, change_set, state)):
+            continue
+        counts.setdefault(change_set, set()).add(task)
+    return {cs: len(ts) for cs, ts in counts.items()}
+
+
 def v1_changesets(kanban):
     stale = not isinstance(kanban, dict)
     items = []
@@ -1626,16 +1645,24 @@ def v1_evidence(kanban):
             if isinstance(card, dict) and isinstance(card.get("id"), str):
                 plan[card["id"]] = card
         tasks = _change_set_tasks(kanban)
+        true_counts = _bound_task_counts(kanban)
         for card in (kanban.get("cards") or []):
             if not isinstance(card, dict) or card.get("kind") != "change_set":
                 continue
             if len(items) >= 200:
                 break
             cid = card.get("id")
+            bound = tasks.get(cid, [])
             required = current = 0
             complete = True
+            # A truncated descendant list is never exhaustive: if WeftMark bound
+            # more tasks than the (capped) projection carries, evidence cannot be
+            # proven from what we see here (fail-closed), whatever the counts we
+            # do have say.
+            if true_counts.get(cid, len(bound)) > len(bound):
+                complete = False
             for counts in [_evidence_counts(card)] + [
-                    _evidence_counts(plan.get(t["id"])) for t in tasks.get(cid, [])]:
+                    _evidence_counts(plan.get(t["id"])) for t in bound]:
                 if counts is None:
                     complete = False
                 else:
@@ -1647,7 +1674,7 @@ def v1_evidence(kanban):
                 "standing": "proven" if proven else "incomplete",
                 "required": required,
                 "current": current,
-                "descendants": len(tasks.get(cid, [])),
+                "descendants": true_counts.get(cid, len(bound)),
                 "complete_evidence": complete,
             })
     return {
@@ -2375,9 +2402,26 @@ def apply_command(cfg, command, now_ms=None):
             # hold was just fetched pending and unexpired); a racing second final
             # finds it no longer pending above. A hold that under-specifies its
             # bindings is unverifiable and fails closed, never applied.
+            ctx, reason = quorum_context(held)
+            if ctx is None:
+                result.update(error="quorum_unverifiable", outcome=reason)
+                return result
+            # The applying actor is recorded as the reviewer sent to Ephor, so it
+            # must itself clear step-up and not be the originator -- enforced
+            # *independently* of whether the stored approvals already seat quorum.
+            # Otherwise a fully-seated hold could be driven to a decision by an
+            # unverified or self-approving final actor whose lost seat the prior
+            # approvals silently cover (fail-closed, not fail-open).
             final_passkey = _passkey_ok(
                 params, getattr(cfg, "stepup_verifier", None),
                 actor=actor, context=held.get("revision"))
+            if final_passkey is not True:
+                result["error"] = "stepup_required"
+                return result
+            if (not isinstance(actor, str) or not ACTOR_RE.match(actor)
+                    or _canonical_actor(actor) == _canonical_actor(ctx["originator"])):
+                result["error"] = "self_application"
+                return result
             seats, reason = count_quorum_seats(
                 held, final_actor=actor, final_passkey=final_passkey)
             if seats is None:

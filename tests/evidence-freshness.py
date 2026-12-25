@@ -94,6 +94,27 @@ class EvidenceFreshnessTests(unittest.TestCase):
         many = kanban([CS(f"chg-{i}", 1, 1) for i in range(300)])
         self.assertEqual(gw.v1_evidence(many)["count"], 200)
 
+    def test_truncated_descendant_list_is_never_proven(self):  # P1 (@codex)
+        # _change_set_tasks caps bound tasks at 20. A change set with 21 bound
+        # tasks must not be reported proven from the visible 20 -- the unseen
+        # descendant could be unproven, so any truncated rollup fails closed
+        # even when every task we *can* see is complete.
+        tasks = [TASK("t%02d" % i, 1, 1) for i in range(21)]
+        links = [LINK("t%02d" % i, "chg-1") for i in range(21)]
+        it = self.items(kanban([CS("chg-1", 1, 1)], plan_cards=tasks, links=links))["chg-1"]
+        self.assertEqual(it["standing"], "incomplete")
+        self.assertFalse(it["complete_evidence"])
+        self.assertEqual(it["descendants"], 21)  # true count, not the capped 20
+
+    def test_exactly_twenty_bound_tasks_is_not_truncation(self):
+        # 20 is the cap, not truncation: a fully proven set stays proven.
+        tasks = [TASK("t%02d" % i, 1, 1) for i in range(20)]
+        links = [LINK("t%02d" % i, "chg-1") for i in range(20)]
+        it = self.items(kanban([CS("chg-1", 1, 1)], plan_cards=tasks, links=links))["chg-1"]
+        self.assertEqual(it["standing"], "proven")
+        self.assertTrue(it["complete_evidence"])
+        self.assertEqual(it["descendants"], 20)
+
 
 if __name__ == '__main__':
     unittest.main()
