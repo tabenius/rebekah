@@ -39,10 +39,19 @@ like any other producer, then projected read-only by the gateway:
   `detcordon:tracer/<id>`. The record is tagged `observation`, never
   `assertion` — it reports what the tracer saw, it does not adjudicate.
 - **Subject anchor** is a content/subject digest, not inline capture bytes:
-  the guest run's `ArtifactReference.digest` (= rbq `cas::ChunkRef.sha256`,
-  `RS-1`), so Mouseion can already "query provenance/evidence by subject digest"
-  (`workspace-oci-evidence.md` §Mouseion). As an `RB-1` edge it is `produced`
-  (evidence → subject).
+  the digest of the **immutable guest-run artifact** the run executed (the OCI
+  image / workspace snapshot at its pinned revision), as
+  `ArtifactReference.digest` (= rbq `cas::ChunkRef.sha256`, the whole-payload
+  subject of `RS-1` §5), so Mouseion can already "query provenance/evidence by
+  subject digest" (`workspace-oci-evidence.md` §Mouseion). As an `RB-1` edge it
+  is `produced` (evidence → subject); the `produced` direction matches Q7.
+- **A distinct observation/run id, separate from the subject** (per `@codex`).
+  The subject digest identifies *what bytes ran*; it does **not** identify *this
+  run*. Each record also carries its own tracer **observation id**
+  (`detcordon:tracer/<id>`, the producer id) and the run id it observed, so **two
+  executions of identical bytes stay distinguishable** when both are queried by
+  the same subject digest. The subject is the join key for provenance; the
+  observation id is the identity of the record.
 - **Not a covert channel.** The feed is explicit, auditable, white/blue-hat
   evidence — the opposite of an exfiltration path. It carries signal metadata
   (boundary crossed, tracer, timestamps, digests), **never** captured secrets
@@ -100,9 +109,13 @@ This is the rule the whole task exists to keep:
 
 1. **This doc.**
 2. **Evidence ingest contract** — a DetCordon observation evidence shape
-   (producer id, boundary kind, subject digest, severity, `observation: true`),
-   reusing `docs/contracts/workspace-handoff.schema.json` conventions; a JSON
-   Schema under `docs/contracts/`.
+   (observation id + run id, producer id, boundary kind, subject digest,
+   severity, `observation: true`), reusing
+   `docs/contracts/workspace-handoff.schema.json` conventions; a JSON Schema
+   under `docs/contracts/`. Acceptance fixture (`@codex`): **the same subject
+   digest twice with two distinct tracer observation ids** — assert **both
+   records survive and stay distinguishable** when queried by that subject, and
+   that neither carries captured bytes nor any response capability.
 3. **Gateway `v1_containment`** projection + fake-producer unit tests like
    `tests/gateway-history.py`; validated in a real container (`tests/smoke.sh`)
    per CLAUDE.md.
