@@ -4,7 +4,7 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     weftmark-src = {
-      url = "github:tabenius/WeftMark/f16ba03";
+      url = "github:tabenius/WeftMark/0b0d556a5273362c11525ad5b6d225c959fa7d59";
       flake = false;
     };
     sylvae-src = {

@@ -23,6 +23,14 @@ python3Packages.buildPythonApplication {
     python3Packages.textual
   ];
 
+  # WeftMark's TUI startup test keeps a 1.0s budget for interactive machines.
+  # This build runs in a Nix sandbox on shared CI runners, where the same
+  # startup measured 1.0-1.4s and failed unrelated PRs (2026-12-25), so the
+  # budget is relaxed here, explicitly, rather than the test being skipped.
+  preCheck = ''
+    export WEFTMARK_STARTUP_BUDGET_SECONDS=5
+  '';
+
   pythonImportsCheck = [ "weftmark" "weftmark.http.server" "weftmark.mcp.server" ];
 
   postInstall = ''
