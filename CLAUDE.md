@@ -299,8 +299,9 @@ them in any change:
     gateway's UID, through `rebekah-mcp-bridge`; OpenCode's agents cannot
     query it. The gateway serves bounded, read-only `rebekah.history.v1`
     views and never adds history to the Dash push. History leaves the host only
-    sealed (`seal_history`, `rebekah.sealed-history.v1`) to the one pinned
-    `REBEKAH_HISTORY_RECIPIENT` key, never in plaintext, never to mirrors
+    sealed (`seal_history`, `rebekah.sealed-history.v1`) to the pinned
+    `REBEKAH_HISTORY_RECIPIENT` keys (one envelope per key, at most 8, all the
+    same person's browsers), never in plaintext, never to mirrors
     (`docs/HISTORY.md`). Guarded
     by `tests/gateway-history.py` and `tests/smoke.sh` with
     `REBEKAH_SMOKE_MNEME=1`.

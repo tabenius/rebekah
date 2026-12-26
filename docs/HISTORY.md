@@ -49,22 +49,32 @@ History may leave the host only **end-to-end encrypted to the same person**.
 It is fully disclosed to them and readable by no service on the way: not
 Dash, not R2, and not the gateway once it has sealed the data.
 
-1. **Key.** The person makes an X25519 key on Dash (**Keys & access →
-   Session history keys**). The private key stays in their browser, as a
-   non-extractable WebCrypto key, and Dash stores only the public key.
-2. **Pinning.** The operator pins that key explicitly with
-   `REBEKAH_HISTORY_RECIPIENT=<base64url public key>`. Nothing fetches it. At
-   start the gateway logs the key's SHA-256 fingerprint, so it can be compared
-   with Dash. The gateway refuses to start if the key is invalid, if Mneme is
-   off, or if no Dash push key is set.
+1. **Keys.** The person makes an X25519 key on Dash (**Keys & access →
+   Session history keys**), one per browser. The private key stays in that
+   browser as a non-extractable WebCrypto key, and Dash stores only the public
+   key. A key made *with a backup file* can be imported in another browser:
+   the file holds the private key sealed under a passphrase (PBKDF2-SHA256 →
+   AES-256-GCM); both browsers keep it non-extractable.
+2. **Pinning.** The operator pins the keys explicitly with
+   `REBEKAH_HISTORY_RECIPIENT=<key> [<key> …]`: up to 8 base64url public keys,
+   separated by spaces or commas (Dash shows one line with all active keys).
+   Nothing fetches them. At start the gateway logs each key's SHA-256
+   fingerprint, so they can be compared with Dash. The gateway refuses to
+   start if a key is invalid, if there are more than 8, if Mneme is off, or if
+   there is no Dash connection (a push key, or `REBEKAH_DASH_TRANSPORT=rbq`).
 3. **Sealing.** Every `REBEKAH_HISTORY_EXPORT_INTERVAL` seconds (default
    900), and only when the history changed, the gateway seals an export:
    - Format: `rebekah.sealed-history.v1`, built as ephemeral X25519 →
      HKDF-SHA256 → AES-256-GCM, with the header as associated data.
    - Contents: `rebekah.history-export.v1`, at most 20 recent sessions with
      their latest 20 messages, ≤192 KiB, using the bounded projections above.
-   - Destination: `POST /api/connector/history`, primary Dash target only.
-     Mirrors never receive it, and the RBQ transport does not carry it.
+   - One envelope per pinned key, each with its own export id, tracked per
+     key: a key Dash refuses (revoked: HTTP 422) is retried alone and never
+     blocks the others.
+   - Destination: `POST /api/connector/history` with a push key, or the
+     closed `rbq dash connector history` action over a paired RBQ connector
+     grant (Dash `/api/rbq/{id}/connector/history`). Primary Dash target only;
+     mirrors never receive it.
    - Logging: content is never logged, only the HTTP outcome.
 4. **Dash.** It accepts an envelope only if it is sealed to an active key whose
    owner can view this instance. It serves envelopes only to that owner, who
