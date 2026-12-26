@@ -41,6 +41,16 @@ try {
  await connect()
  if(!real)assert.equal(await page.evaluate(()=>window.__operatorModuleLoads),1)
  assert.equal(moduleRequests.length,1)
+ // Workspace: the shared shell over this gateway's own /api/v1 views. The
+ // fixture gateway runs without Ephor, so Oversight must say so, not show holds.
+ await page.locator('#tab-workspace').click()
+ if(real){
+   await page.waitForFunction(()=>document.querySelector('#workspaceShell')?.shadowRoot?.textContent.includes('Ephor not available.'))
+   assert.equal(await page.evaluate(()=>document.querySelector('#workspaceShell').shadowRoot.textContent.includes('This host')),true)
+ }else{
+   await page.getByText('This operator bundle predates the shared workspace.',{exact:true}).waitFor()
+ }
+ assert.equal(moduleRequests.length,1)
  await page.locator('#tab-services').click()
  const hasRuntime=await page.evaluate(async()=>typeof (await import('/ui/operator-views/operator-views.js')).mountRuntimeInventory==='function')
  if(!real || process.env.OPERATOR_EXPECT_INVENTORIES==='1')assert.equal(hasRuntime,true)
@@ -123,6 +133,8 @@ try {
  await page.locator('#agendaRefresh').click()
  await seen
  await page.locator('#signout').click()
+ await page.locator('#tab-workspace').waitFor({state:'hidden'})
+ assert.equal(await page.evaluate(()=>document.querySelector('#workspaceShell').shadowRoot?.childNodes.length??0),0)
  assert.equal(await page.locator('#agendaEntry').isVisible(),false)
  assert.equal(await page.locator('#agendaBody').innerText(),'Connect to read the private agenda.')
  assert.equal(await page.evaluate(()=>document.querySelector('#frogBoard').shadowRoot.childNodes.length),0)

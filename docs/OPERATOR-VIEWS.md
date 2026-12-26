@@ -119,3 +119,28 @@ entries, and stages the bytes, receipt and pin together (pin last). Review
 and commit all three files in one change, only after the real browser fixture
 passes. The public consumer receives only the explicitly reviewed static
 asset, not the private producer source or credentials.
+
+## Workspace (shared shell)
+
+The pin points at RAGBAZ/ragbaz-dash `c91b9f0` (main after dash#102, #103, #107,
+#108 and #109: the shared shell, its design pass, the capped Frog notice and the
+Change Sets aspect). The bundle adds
+`mountOperatorShell`, the control-room chrome Dash uses at `/shell`, and the
+console mounts it in a **Workspace** tab. The tab is shown only when the
+gateway advertises `operator_views` and the module exports the function; an
+older bundle says so rather than falling back.
+
+The console passes a `ShellSource`. It reads the gateway's own
+`/api/v1/{oversight,frog-kanban,evidence,provenance}` documents through the
+console's `api()` (bounded at 512 KiB). The shell never sees the token and
+makes no requests of its own. It validates and projects each document with
+Dash's `checkPushedView`, the same checks the cloud applies to pushed views.
+The instance is `local` (no Dash pairing required, SUITE-TOPOLOGY D2), and
+layout storage is keyed by a SHA-256 prefix of the session principal. Lock is
+the console's own sign-out and reports whether `/api/logout` was confirmed.
+Read-only: decisions stay in Review.
+
+`tests/operator-views-host.py` checks the Workspace with both the synthetic
+module (older-bundle message) and the actual vendored module through the real
+gateway (Oversight reports "Ephor not available." on the fixture host, and
+sign-out hides and clears the tab).
