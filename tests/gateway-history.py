@@ -18,6 +18,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest.mock import patch
 import urllib.error
 import urllib.request
 
@@ -180,7 +181,7 @@ class SealedHistory(unittest.TestCase):
             gw.history_recipient("short")
         _, public = keypair()
         problems = cfg(REBEKAH_HISTORY_RECIPIENT=public).validate()
-        self.assertTrue(any("Dash push key" in p for p in problems))
+        self.assertTrue(any("Dash connection" in p for p in problems))
         problems = cfg(REBEKAH_HISTORY_RECIPIENT="!!", REBEKAH_MNEME_SOCKET=None).validate()
         self.assertTrue(any("base64url" in p or "X25519" in p for p in problems))
         self.assertTrue(any("Mneme" in p for p in problems))
@@ -252,6 +253,34 @@ class SeveralRecipients(unittest.TestCase):
         sent.clear(); pusher.history_due = 0
         pusher.push_history()
         self.assertEqual([e["recipient"] for e in sent], [refused], "only the refused key is retried")
+
+
+class HistoryOverRbq(unittest.TestCase):
+    def rbq_cfg(self, recipient):
+        return cfg(REBEKAH_HISTORY_RECIPIENT=recipient, REBEKAH_DASH_URL="https://dash.example.invalid",
+                   REBEKAH_DASH_TRANSPORT="rbq", REBEKAH_DASH_INSTANCE_ID="synthetic-instance",
+                   REBEKAH_DASH_CREDENTIAL_ID="11111111-1111-4111-8111-111111111111", WEFTMARK_PORT="9", EPHOR_PORT="9")
+
+    def test_a_paired_rbq_connector_may_carry_sealed_history(self):
+        _, public = keypair()
+        c = self.rbq_cfg(public)
+        self.assertFalse(any("RECIPIENT" in p for p in c.validate()))
+        pusher = gw.DashPusher(c, gw.Authenticator(c), log=lambda _: None)
+        self.assertTrue(pusher._rbq)
+        seen = []
+
+        def run(argv, **kwargs):
+            seen.append((argv, kwargs.get("input")))
+            return subprocess.CompletedProcess(argv, 0, stdout=json.dumps({"status": 200, "body": {"ok": True}}).encode(), stderr=b"")
+        with patch("subprocess.run", run):
+            status, data, _ = pusher._call("POST", "/api/connector/history", {"schema": "rebekah.sealed-history.v1"})
+        self.assertEqual((status, data), (200, {"ok": True}))
+        argv, body = seen[0]
+        self.assertEqual(argv[-1], "history")
+        self.assertIn("connector", argv)
+        self.assertEqual(json.loads(body), {"schema": "rebekah.sealed-history.v1"})
+        with self.assertRaises(OSError):
+            pusher._call("POST", "/api/connector/anything-else", {})
 
 
 class Routes(unittest.TestCase):

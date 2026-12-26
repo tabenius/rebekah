@@ -385,8 +385,9 @@ class Config:
                 problems.append("REBEKAH_HISTORY_RECIPIENT: %s" % exc)
             if not self.mneme_socket:
                 problems.append("REBEKAH_HISTORY_RECIPIENT needs Mneme (REBEKAH_MNEME_ENABLE=1)")
-            if not self.dash_enabled or self.dash_transport == "rbq":
-                problems.append("REBEKAH_HISTORY_RECIPIENT needs a Dash push key (REBEKAH_DASH_URL + REBEKAH_DASH_PUSH_KEY)")
+            if not self.dash_enabled:
+                problems.append("REBEKAH_HISTORY_RECIPIENT needs a Dash connection: a push key "
+                                "(REBEKAH_DASH_URL + REBEKAH_DASH_PUSH_KEY) or REBEKAH_DASH_TRANSPORT=rbq")
             if not 60 <= self.history_interval <= 86400:
                 problems.append("REBEKAH_HISTORY_EXPORT_INTERVAL must be 60..86400 seconds")
         if self.daily_agenda_dir and not os.path.isabs(self.daily_agenda_dir):
@@ -3357,7 +3358,8 @@ class DashPusher:
         import subprocess
         actions = {("GET", "/api/connector/pending"): "pending",
                    ("POST", "/api/connector/push"): "push",
-                   ("POST", "/api/connector/results"): "results"}
+                   ("POST", "/api/connector/results"): "results",
+                   ("POST", "/api/connector/history"): "history"}
         action = actions.get((method, path))
         if action is None:
             raise OSError("unsupported RBQ connector operation")
@@ -3468,7 +3470,7 @@ class DashPusher:
         """Seal and push the history export, once per pinned key, when due and
         changed for that key. A key Dash refuses (e.g. revoked) never blocks the
         others. Never raises."""
-        if not (self.commands and self.cfg.history_recipients and self.cfg.mneme_socket) or self._rbq:
+        if not (self.commands and self.cfg.history_recipients and self.cfg.mneme_socket):
             return
         now = self.clock()
         if now < self.history_due:
