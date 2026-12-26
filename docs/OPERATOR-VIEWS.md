@@ -6,11 +6,13 @@ rbq interoperability. Rebekah's pinned consumer uses one static module for
 FrogBoard and Daily Agenda once the exact asset is built and vendored. The
 existing gateway still owns reads, credentials, permissions and transport.
 
-The generated module and matching PROVENANCE.json are now vendored at the
-original reviewed Dash pin. The previous PR CI passed the synthetic host
-fixture and image smoke. Real combined-renderer gateway parity and deployed
-image verification remain separate gates. Existing images without the asset
-retain their old renderers. No new runtime service.
+The current pin backports separate Frog workflow lanes to that baseline.
+Both embedded boards use Dash commit 94b2fc2b8817c23fe1adcb70e19d4036c67adf2c.
+The gateway still accepts the four-lane projection. The renderer uses task
+status and unmet dependencies to distinguish ready work, reviews and cancellations.
+Run the browser test below to check lane counts through the gateway.
+Deployed image verification is a separate step.
+
 The gateway advertises operator_views only for complete matching pinned
 asset/receipt bytes (bounded checks). This is local package integrity,
 not a cryptographic signature or permission. Assets must remain in the
