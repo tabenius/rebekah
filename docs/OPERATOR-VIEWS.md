@@ -122,8 +122,8 @@ asset, not the private producer source or credentials.
 
 ## Workspace (shared shell)
 
-The pin now points at RAGBAZ/ragbaz-dash `b8d9bf5` (draft dash#103, stacked on
-dash#102). Re-pin to the merge commit once both merge. The bundle adds
+The pin points at RAGBAZ/ragbaz-dash `033ea91`, the merge of dash#103 (after
+dash#102). The bundle adds
 `mountOperatorShell`, the control-room chrome Dash uses at `/shell`, and the
 console mounts it in a **Workspace** tab. The tab is shown only when the
 gateway advertises `operator_views` and the module exports the function; an
