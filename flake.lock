@@ -64,17 +64,17 @@
     "rbq-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1796059046,
-        "narHash": "sha256-jrtqDVCU6jkGVtBMDDsK56UE1RGvZ6KdrSol1Su+pDU=",
+        "lastModified": 1798265538,
+        "narHash": "sha256-h51MfBEQpX8OmeFIUWij06H1BJVVzp/oerar7ckE8zs=",
         "owner": "tabenius",
         "repo": "rebsync",
-        "rev": "7d8ffdbda83bf52fbed2342a8ba822264c3ad0c3",
+        "rev": "a29420f63deb8dd7edba5571a15fe1e2ddde3be8",
         "type": "github"
       },
       "original": {
         "owner": "tabenius",
         "repo": "rebsync",
-        "rev": "7d8ffdbda83bf52fbed2342a8ba822264c3ad0c3",
+        "rev": "a29420f63deb8dd7edba5571a15fe1e2ddde3be8",
         "type": "github"
       }
     },
