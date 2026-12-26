@@ -91,12 +91,12 @@ function Dh() {
   }
   var lt = { H: null, A: null, T: null, S: null }, ga = Object.prototype.hasOwnProperty;
   function It(s, T, _) {
-    var w = _.ref;
+    var U = _.ref;
     return {
       $$typeof: o,
       type: s,
       key: T,
-      ref: w !== void 0 ? w : null,
+      ref: U !== void 0 ? U : null,
       props: _
     };
   }
@@ -139,7 +139,7 @@ function Dh() {
     }
     throw s;
   }
-  function G(s, T, _, w, ut) {
+  function G(s, T, _, U, ut) {
     var ct = typeof s;
     (ct === "undefined" || ct === "boolean") && (s = null);
     var ft = !1;
@@ -162,13 +162,13 @@ function Dh() {
                 ft(s._payload),
                 T,
                 _,
-                w,
+                U,
                 ut
               );
           }
       }
     if (ft)
-      return ut = ut(s), ft = w === "" ? "." + Ct(s, 0) : w, _t(ut) ? (_ = "", ft != null && (_ = ft.replace(k, "$&/") + "/"), G(ut, T, _, "", function(ne) {
+      return ut = ut(s), ft = U === "" ? "." + Ct(s, 0) : U, _t(ut) ? (_ = "", ft != null && (_ = ft.replace(k, "$&/") + "/"), G(ut, T, _, "", function(ne) {
         return ne;
       })) : ut != null && (Zt(ut) && (ut = ua(
         ut,
@@ -178,20 +178,20 @@ function Dh() {
         ) + "/") + ft
       )), T.push(ut)), 1;
     ft = 0;
-    var H = w === "" ? "." : w + ":";
+    var H = U === "" ? "." : U + ":";
     if (_t(s))
       for (var Z = 0; Z < s.length; Z++)
-        w = s[Z], ct = H + Ct(w, Z), ft += G(
-          w,
+        U = s[Z], ct = H + Ct(U, Z), ft += G(
+          U,
           T,
           _,
           ct,
           ut
         );
     else if (Z = Bt(s), typeof Z == "function")
-      for (s = Z.call(s), Z = 0; !(w = s.next()).done; )
-        w = w.value, ct = H + Ct(w, Z++), ft += G(
-          w,
+      for (s = Z.call(s), Z = 0; !(U = s.next()).done; )
+        U = U.value, ct = H + Ct(U, Z++), ft += G(
+          U,
           T,
           _,
           ct,
@@ -203,7 +203,7 @@ function Dh() {
           M(s),
           T,
           _,
-          w,
+          U,
           ut
         );
       throw T = String(s), Error(
@@ -214,20 +214,20 @@ function Dh() {
   }
   function Q(s, T, _) {
     if (s == null) return s;
-    var w = [], ut = 0;
-    return G(s, w, "", "", function(ct) {
+    var U = [], ut = 0;
+    return G(s, U, "", "", function(ct) {
       return T.call(_, ct, ut++);
-    }), w;
+    }), U;
   }
   function st(s) {
     if (s._status === -1) {
       var T = s._result, _ = T();
       _.then(
-        function(w) {
-          (s._status === 0 || s._status === -1) && (s._status = 1, s._result = w, _.status === void 0 && (_.status = "fulfilled", _.value = w));
+        function(U) {
+          (s._status === 0 || s._status === -1) && (s._status = 1, s._result = U, _.status === void 0 && (_.status = "fulfilled", _.value = U));
         },
-        function(w) {
-          (s._status === 0 || s._status === -1) && (s._status = 2, s._result = w, _.status === void 0 && (_.status = "rejected", _.reason = w));
+        function(U) {
+          (s._status === 0 || s._status === -1) && (s._status = 2, s._result = U, _.status === void 0 && (_.status = "rejected", _.reason = U));
         }
       ), s._status === -1 && (s._status = 0, s._result = _);
     }
@@ -253,8 +253,8 @@ function Dh() {
     var T = lt.T, _ = {};
     _.types = T !== null ? T.types : null, lt.T = _;
     try {
-      var w = s(), ut = lt.S;
-      ut !== null && ut(_, w), typeof w == "object" && w !== null && typeof w.then == "function" && w.then(L, $);
+      var U = s(), ut = lt.S;
+      ut !== null && ut(_, U), typeof U == "object" && U !== null && typeof U.then == "function" && U.then(L, $);
     } catch (ct) {
       $(ct);
     } finally {
@@ -314,18 +314,18 @@ function Dh() {
       throw Error(
         "The argument must be a React element, but you passed " + s + "."
       );
-    var w = tt({}, s.props), ut = s.key;
+    var U = tt({}, s.props), ut = s.key;
     if (T != null)
       for (ct in T.key !== void 0 && (ut = "" + T.key), T)
-        !ga.call(T, ct) || ct === "key" || ct === "__self" || ct === "__source" || ct === "ref" && T.ref === void 0 || (w[ct] = T[ct]);
+        !ga.call(T, ct) || ct === "key" || ct === "__self" || ct === "__source" || ct === "ref" && T.ref === void 0 || (U[ct] = T[ct]);
     var ct = arguments.length - 2;
-    if (ct === 1) w.children = _;
+    if (ct === 1) U.children = _;
     else if (1 < ct) {
       for (var ft = Array(ct), H = 0; H < ct; H++)
         ft[H] = arguments[H + 2];
-      w.children = ft;
+      U.children = ft;
     }
-    return It(s.type, ut, w);
+    return It(s.type, ut, U);
   }, V.createContext = function(s) {
     return s = {
       $$typeof: q,
@@ -339,10 +339,10 @@ function Dh() {
       _context: s
     }, s;
   }, V.createElement = function(s, T, _) {
-    var w, ut = {}, ct = null;
+    var U, ut = {}, ct = null;
     if (T != null)
-      for (w in T.key !== void 0 && (ct = "" + T.key), T)
-        ga.call(T, w) && w !== "key" && w !== "__self" && w !== "__source" && (ut[w] = T[w]);
+      for (U in T.key !== void 0 && (ct = "" + T.key), T)
+        ga.call(T, U) && U !== "key" && U !== "__self" && U !== "__source" && (ut[U] = T[U]);
     var ft = arguments.length - 2;
     if (ft === 1) ut.children = _;
     else if (1 < ft) {
@@ -351,8 +351,8 @@ function Dh() {
       ut.children = H;
     }
     if (s && s.defaultProps)
-      for (w in ft = s.defaultProps, ft)
-        ut[w] === void 0 && (ut[w] = ft[w]);
+      for (U in ft = s.defaultProps, ft)
+        ut[U] === void 0 && (ut[U] = ft[U]);
     return It(s, ct, ut);
   }, V.createRef = function() {
     return { current: null };
@@ -416,10 +416,10 @@ function Dh() {
   }, V.version = "19.3.0", V;
 }
 var rm;
-function Uf() {
+function wf() {
   return rm || (rm = 1, Of.exports = Dh()), Of.exports;
 }
-var bt = Uf();
+var bt = wf();
 const Om = /* @__PURE__ */ jh(bt);
 var Af = { exports: {} }, fu = {}, jf = { exports: {} }, Mf = {};
 /**
@@ -432,7 +432,7 @@ var Af = { exports: {} }, fu = {}, jf = { exports: {} }, Mf = {};
  * LICENSE file in the root directory of this source tree.
  */
 var fm;
-function Uh() {
+function wh() {
   return fm || (fm = 1, (function(o) {
     function N(M, G) {
       var Q = M.length;
@@ -652,8 +652,8 @@ function Uh() {
   })(Mf)), Mf;
 }
 var om;
-function wh() {
-  return om || (om = 1, jf.exports = Uh()), jf.exports;
+function Uh() {
+  return om || (om = 1, jf.exports = wh()), jf.exports;
 }
 var Cf = { exports: {} }, Wt = {};
 /**
@@ -669,7 +669,7 @@ var sm;
 function Rh() {
   if (sm) return Wt;
   sm = 1;
-  var o = Uf();
+  var o = wf();
   function N(R) {
     var x = "https://react.dev/errors/" + R;
     if (1 < arguments.length) {
@@ -830,7 +830,7 @@ var gm;
 function qh() {
   if (gm) return fu;
   gm = 1;
-  var o = wh(), N = Uf(), E = Hh();
+  var o = Uh(), N = wf(), E = Hh();
   function d(t) {
     var a = "https://react.dev/errors/" + t;
     if (1 < arguments.length) {
@@ -1028,7 +1028,7 @@ function qh() {
     return null;
   }
   var L = Object.assign, lt = Symbol.for("react.element"), ga = Symbol.for("react.transitional.element"), It = Symbol.for("react.portal"), ua = Symbol.for("react.fragment"), Zt = Symbol.for("react.strict_mode"), Ha = Symbol.for("react.profiler"), k = Symbol.for("react.consumer"), Ct = Symbol.for("react.context"), M = Symbol.for("react.forward_ref"), G = Symbol.for("react.suspense"), Q = Symbol.for("react.suspense_list"), st = Symbol.for("react.memo"), $ = Symbol.for("react.lazy"), ma = Symbol.for("react.activity"), qa = Symbol.for("react.legacy_hidden"), O = Symbol.for("react.memo_cache_sentinel"), s = Symbol.for("react.view_transition"), T = Symbol.for("react.recoverable"), _ = Symbol.iterator;
-  function w(t) {
+  function U(t) {
     return t === null || typeof t != "object" ? null : (t = _ && t[_] || t["@@iterator"], typeof t == "function" ? t : null);
   }
   var ut = Symbol.for("react.client.reference");
@@ -1126,18 +1126,18 @@ function qh() {
   function gu(t) {
     mn.current === t && (Vt(La), Vt(mn)), su.current === t && (Vt(su), sn._currentValue = ne);
   }
-  var Ki, wf;
+  var Ki, Uf;
   function ze(t) {
     if (Ki === void 0)
       try {
         throw Error();
       } catch (e) {
         var a = e.stack.trim().match(/\n( *(at )?)/);
-        Ki = a && a[1] || "", wf = -1 < e.stack.indexOf(`
+        Ki = a && a[1] || "", Uf = -1 < e.stack.indexOf(`
     at`) ? " (<anonymous>)" : -1 < e.stack.indexOf("@") ? "@unknown:0:0" : "";
       }
     return `
-` + Ki + t + wf;
+` + Ki + t + Uf;
   }
   var Ji = !1;
   function ki(t, a) {
@@ -1244,7 +1244,7 @@ function qh() {
     }
     return (e = t ? t.displayName || t.name : "") ? ze(e) : "";
   }
-  function Um(t, a) {
+  function wm(t, a) {
     switch (t.tag) {
       case 26:
       case 27:
@@ -1275,7 +1275,7 @@ function qh() {
     try {
       var a = "", e = null;
       do
-        a += Um(t, e), e = t, t = t.return;
+        a += wm(t, e), e = t, t = t.return;
       while (t);
       return a;
     } catch (l) {
@@ -1284,7 +1284,7 @@ Error generating stack: ` + l.message + `
 ` + l.stack;
     }
   }
-  var Fi = Object.prototype.hasOwnProperty, $i = o.unstable_scheduleCallback, Wi = o.unstable_cancelCallback, wm = o.unstable_shouldYield, Rm = o.unstable_requestPaint, pa = o.unstable_now, Hm = o.unstable_getCurrentPriorityLevel, Hf = o.unstable_ImmediatePriority, qf = o.unstable_UserBlockingPriority, mu = o.unstable_NormalPriority, qm = o.unstable_LowPriority, Bf = o.unstable_IdlePriority, Bm = o.log, Ym = o.unstable_setDisableYieldValue, pn = null, ha = null;
+  var Fi = Object.prototype.hasOwnProperty, $i = o.unstable_scheduleCallback, Wi = o.unstable_cancelCallback, Um = o.unstable_shouldYield, Rm = o.unstable_requestPaint, pa = o.unstable_now, Hm = o.unstable_getCurrentPriorityLevel, Hf = o.unstable_ImmediatePriority, qf = o.unstable_UserBlockingPriority, mu = o.unstable_NormalPriority, qm = o.unstable_LowPriority, Bf = o.unstable_IdlePriority, Bm = o.log, Ym = o.unstable_setDisableYieldValue, pn = null, ha = null;
   function Se(t) {
     if (typeof Bm == "function" && Ym(t), ha && typeof ha.setStrictMode == "function")
       try {
@@ -2323,11 +2323,11 @@ Error generating stack: ` + l.message + `
   function D0(t, a, e) {
     t === "focusin" ? (_o(), _n = a, Nn = e, _n.attachEvent("onpropertychange", No)) : t === "focusout" && _o();
   }
-  function U0(t) {
+  function w0(t) {
     if (t === "selectionchange" || t === "keyup" || t === "keydown")
       return ju(Nn);
   }
-  function w0(t, a) {
+  function U0(t, a) {
     if (t === "click") return ju(a);
   }
   function R0(t, a) {
@@ -2406,10 +2406,10 @@ Error generating stack: ` + l.message + `
     var a = t && t.nodeName && t.nodeName.toLowerCase();
     return a && (a === "input" && (t.type === "text" || t.type === "search" || t.type === "tel" || t.type === "url" || t.type === "password") || a === "textarea" || t.contentEditable === "true");
   }
-  var q0 = ce && "documentMode" in document && 11 >= document.documentMode, Ul = null, bc = null, An = null, xc = !1;
+  var q0 = ce && "documentMode" in document && 11 >= document.documentMode, wl = null, bc = null, An = null, xc = !1;
   function Co(t, a, e) {
     var l = e.window === e ? e.document : e.nodeType === 9 ? e : e.ownerDocument;
-    xc || Ul == null || Ul !== vc(l) || (l = Ul, "selectionStart" in l && yc(l) ? l = { start: l.selectionStart, end: l.selectionEnd } : (l = (l.ownerDocument && l.ownerDocument.defaultView || window).getSelection(), l = {
+    xc || wl == null || wl !== vc(l) || (l = wl, "selectionStart" in l && yc(l) ? l = { start: l.selectionStart, end: l.selectionEnd } : (l = (l.ownerDocument && l.ownerDocument.defaultView || window).getSelection(), l = {
       anchorNode: l.anchorNode,
       anchorOffset: l.anchorOffset,
       focusNode: l.focusNode,
@@ -2420,13 +2420,13 @@ Error generating stack: ` + l.message + `
       null,
       a,
       e
-    ), t.push({ event: a, listeners: l }), a.target = Ul)));
+    ), t.push({ event: a, listeners: l }), a.target = wl)));
   }
   function Pe(t, a) {
     var e = {};
     return e[t.toLowerCase()] = a.toLowerCase(), e["Webkit" + t] = "webkit" + a, e["Moz" + t] = "moz" + a, e;
   }
-  var wl = {
+  var Ul = {
     animationend: Pe("Animation", "AnimationEnd"),
     animationiteration: Pe("Animation", "AnimationIteration"),
     animationstart: Pe("Animation", "AnimationStart"),
@@ -2435,17 +2435,17 @@ Error generating stack: ` + l.message + `
     transitioncancel: Pe("Transition", "TransitionCancel"),
     transitionend: Pe("Transition", "TransitionEnd")
   }, zc = {}, Do = {};
-  ce && (Do = document.createElement("div").style, "AnimationEvent" in window || (delete wl.animationend.animation, delete wl.animationiteration.animation, delete wl.animationstart.animation), "TransitionEvent" in window || delete wl.transitionend.transition);
+  ce && (Do = document.createElement("div").style, "AnimationEvent" in window || (delete Ul.animationend.animation, delete Ul.animationiteration.animation, delete Ul.animationstart.animation), "TransitionEvent" in window || delete Ul.transitionend.transition);
   function tl(t) {
     if (zc[t]) return zc[t];
-    if (!wl[t]) return t;
-    var a = wl[t], e;
+    if (!Ul[t]) return t;
+    var a = Ul[t], e;
     for (e in a)
       if (a.hasOwnProperty(e) && e in Do)
         return zc[t] = a[e];
     return t;
   }
-  var Uo = tl("animationend"), wo = tl("animationiteration"), Ro = tl("animationstart"), B0 = tl("transitionrun"), Y0 = tl("transitionstart"), G0 = tl("transitioncancel"), Ho = tl("transitionend"), qo = /* @__PURE__ */ new Map(), Sc = "abort auxClick beforeToggle cancel canPlay canPlayThrough click close contextMenu copy cut drag dragEnd dragEnter dragExit dragLeave dragOver dragStart drop durationChange emptied encrypted ended error fullscreenChange fullscreenError gotPointerCapture input invalid keyDown keyPress keyUp load loadedData loadedMetadata loadStart lostPointerCapture mouseDown mouseMove mouseOut mouseOver mouseUp paste pause play playing pointerCancel pointerDown pointerMove pointerOut pointerOver pointerUp progress rateChange reset resize seeked seeking stalled submit suspend timeUpdate touchCancel touchEnd touchStart volumeChange scroll toggle touchMove waiting wheel".split(
+  var wo = tl("animationend"), Uo = tl("animationiteration"), Ro = tl("animationstart"), B0 = tl("transitionrun"), Y0 = tl("transitionstart"), G0 = tl("transitioncancel"), Ho = tl("transitionend"), qo = /* @__PURE__ */ new Map(), Sc = "abort auxClick beforeToggle cancel canPlay canPlayThrough click close contextMenu copy cut drag dragEnd dragEnter dragExit dragLeave dragOver dragStart drop durationChange emptied encrypted ended error fullscreenChange fullscreenError gotPointerCapture input invalid keyDown keyPress keyUp load loadedData loadedMetadata loadStart lostPointerCapture mouseDown mouseMove mouseOut mouseOver mouseUp paste pause play playing pointerCancel pointerDown pointerMove pointerOut pointerOver pointerUp progress rateChange reset resize seeked seeking stalled submit suspend timeUpdate touchCancel touchEnd touchStart volumeChange scroll toggle touchMove waiting wheel".split(
     " "
   );
   Sc.push("scrollEnd");
@@ -2512,10 +2512,10 @@ Error generating stack: ` + l.message + `
     Aa[Rl++] = t, Aa[Rl++] = a, Aa[Rl++] = e, Aa[Rl++] = l, Tc |= l, t.lanes |= l, t = t.alternate, t !== null && (t.lanes |= l);
   }
   function Ec(t, a, e, l) {
-    return Du(t, a, e, l), Uu(t);
+    return Du(t, a, e, l), wu(t);
   }
   function al(t, a) {
-    return Du(t, null, null, a), Uu(t);
+    return Du(t, null, null, a), wu(t);
   }
   function Yo(t, a, e) {
     t.lanes |= e;
@@ -2525,7 +2525,7 @@ Error generating stack: ` + l.message + `
       u.childLanes |= e, l = u.alternate, l !== null && (l.childLanes |= e), u.tag === 22 && (t = u.stateNode, t === null || t._visibility & 1 || (n = !0)), t = u, u = u.return;
     return t.tag === 3 ? (u = t.stateNode, n && a !== null && (n = 31 - va(e), t = u.hiddenUpdates, l = t[n], l === null ? t[n] = [a] : l.push(a), a.lane = e | 536870912), u) : null;
   }
-  function Uu(t) {
+  function wu(t) {
     if (50 < $n)
       throw $n = 0, Si = null, Error(d(185));
     for (var a = t.return; a !== null; )
@@ -2559,7 +2559,7 @@ Error generating stack: ` + l.message + `
       firstContext: a.firstContext
     }), t;
   }
-  function wu(t, a, e, l, n, u) {
+  function Uu(t, a, e, l, n, u) {
     var i = 0;
     if (l = t, typeof l == "function") _c(l) && (i = 1);
     else if (typeof l == "string")
@@ -2768,7 +2768,7 @@ Error generating stack: ` + l.message + `
       if (t = t.memoizedState, t = t !== null ? t.dehydrated : null, !t) throw Error(d(317));
       St = Cg(t);
     } else
-      a === 27 ? (a = St, Ze(t.type) ? (t = pf, pf = null, St = t) : St = a) : St = Gt ? wa(t.stateNode.nextSibling) : null;
+      a === 27 ? (a = St, Ze(t.type) ? (t = pf, pf = null, St = t) : St = a) : St = Gt ? Ua(t.stateNode.nextSibling) : null;
     return !0;
   }
   function ll() {
@@ -2919,7 +2919,7 @@ Error generating stack: ` + l.message + `
     _currentValue2: null,
     _threadCount: 0
   };
-  function Uc() {
+  function wc() {
     return {
       controller: new Z0(),
       data: /* @__PURE__ */ new Map(),
@@ -2945,11 +2945,11 @@ Error generating stack: ` + l.message + `
     var a = t.transitionTypes;
     return t.transitionTypes = null, a;
   }
-  var Un = null, wc = 0, cl = 0, Gl = null;
+  var wn = null, Uc = 0, cl = 0, Gl = null;
   function J0(t, a) {
-    if (Un === null) {
-      var e = Un = [];
-      wc = 0, cl = $r(), Gl = {
+    if (wn === null) {
+      var e = wn = [];
+      Uc = 0, cl = $r(), Gl = {
         status: "pending",
         value: void 0,
         then: function(l) {
@@ -2957,13 +2957,13 @@ Error generating stack: ` + l.message + `
         }
       };
     }
-    return wc++, a.then(ko, ko), a;
+    return Uc++, a.then(ko, ko), a;
   }
   function ko() {
-    if (--wc === 0 && (Dn = null, Un !== null)) {
+    if (--Uc === 0 && (Dn = null, wn !== null)) {
       Gl !== null && (Gl.status = "fulfilled");
-      var t = Un;
-      Un = null, cl = 0, Gl = null;
+      var t = wn;
+      wn = null, cl = 0, Gl = null;
       for (var a = 0; a < t.length; a++) (0, t[a])();
     }
   }
@@ -3075,10 +3075,10 @@ Error generating stack: ` + l.message + `
     if (t === Ql || t === Xu)
       throw Error(d(483));
   }
-  var Xl = null, wn = 0;
+  var Xl = null, Un = 0;
   function Vu(t) {
-    var a = wn;
-    return wn += 1, Xl === null && (Xl = []), Io(Xl, t, a);
+    var a = Un;
+    return Un += 1, Xl === null && (Xl = []), Io(Xl, t, a);
   }
   function je(t, a) {
     a = a.props.ref, t.ref = a !== void 0 ? a : null;
@@ -3129,7 +3129,7 @@ Error generating stack: ` + l.message + `
         v.props.children,
         z,
         v.key
-      ), je(p, v), p) : g !== null && (g.elementType === C || typeof C == "object" && C !== null && C.$$typeof === $ && fl(C) === g.type) ? (g = n(g, v.props), je(g, v), g.return = p, g) : (g = wu(
+      ), je(p, v), p) : g !== null && (g.elementType === C || typeof C == "object" && C !== null && C.$$typeof === $ && fl(C) === g.type) ? (g = n(g, v.props), je(g, v), g.return = p, g) : (g = Uu(
         v.type,
         v.key,
         v.props,
@@ -3159,7 +3159,7 @@ Error generating stack: ` + l.message + `
       if (typeof g == "object" && g !== null) {
         switch (g.$$typeof) {
           case ga:
-            return v = wu(
+            return v = Uu(
               g.type,
               g.key,
               g.props,
@@ -3176,7 +3176,7 @@ Error generating stack: ` + l.message + `
           case $:
             return g = fl(g), S(p, g, v);
         }
-        if (ft(g) || w(g))
+        if (ft(g) || U(g))
           return g = el(
             g,
             p.mode,
@@ -3208,7 +3208,7 @@ Error generating stack: ` + l.message + `
           case $:
             return v = fl(v), m(p, g, v, z);
         }
-        if (ft(v) || w(v))
+        if (ft(v) || U(v))
           return C !== null ? null : b(p, g, v, z, null);
         if (typeof v.then == "function")
           return m(
@@ -3250,7 +3250,7 @@ Error generating stack: ` + l.message + `
               C
             );
         }
-        if (ft(z) || w(z))
+        if (ft(z) || U(z))
           return p = p.get(v) || null, b(g, p, z, C, null);
         if (typeof z.then == "function")
           return y(
@@ -3314,7 +3314,7 @@ Error generating stack: ` + l.message + `
         return a(p, ke);
       }), F && se(p, X), C;
     }
-    function U(p, g, v, z) {
+    function w(p, g, v, z) {
       if (v == null) throw Error(d(151));
       for (var C = null, et = null, B = g, X = g = 0, Rt = null, nt = v.next(); B !== null && !nt.done; X++, nt = v.next()) {
         B.index > X ? (Rt = B, B = null) : Rt = B.sibling;
@@ -3375,7 +3375,7 @@ Error generating stack: ` + l.message + `
                 p.mode,
                 z,
                 v.key
-              ), je(z, v), z.return = p, p = z) : (z = wu(
+              ), je(z, v), z.return = p, p = z) : (z = Uu(
                 v.type,
                 v.key,
                 v.props,
@@ -3420,9 +3420,9 @@ Error generating stack: ` + l.message + `
             v,
             z
           );
-        if (w(v)) {
-          if (C = w(v), typeof C != "function") throw Error(d(150));
-          return v = C.call(v), U(
+        if (U(v)) {
+          if (C = U(v), typeof C != "function") throw Error(d(150));
+          return v = C.call(v), w(
             p,
             g,
             v,
@@ -3449,7 +3449,7 @@ Error generating stack: ` + l.message + `
     }
     return function(p, g, v, z) {
       try {
-        wn = 0;
+        Un = 0;
         var C = J(
           p,
           g,
@@ -3492,9 +3492,9 @@ Error generating stack: ` + l.message + `
     if (l === null) return null;
     if (l = l.shared, (ot & 2) !== 0) {
       var n = l.pending;
-      return n === null ? a.next = a : (a.next = n.next, n.next = a), l.pending = a, a = Uu(t), Yo(t, null, e), a;
+      return n === null ? a.next = a : (a.next = n.next, n.next = a), l.pending = a, a = wu(t), Yo(t, null, e), a;
     }
-    return Du(t, l, a, e), Uu(t);
+    return Du(t, l, a, e), wu(t);
   }
   function Rn(t, a, e) {
     if (a = a.updateQueue, a !== null && (a = a.shared, (e & 4194048) !== 0)) {
@@ -3563,12 +3563,12 @@ Error generating stack: ` + l.message + `
             next: null
           });
           t: {
-            var A = t, U = c;
+            var A = t, w = c;
             m = a;
             var J = e;
-            switch (U.tag) {
+            switch (w.tag) {
               case 1:
-                if (A = U.payload, typeof A == "function") {
+                if (A = w.payload, typeof A == "function") {
                   S = A.call(J, S, m);
                   break t;
                 }
@@ -3577,7 +3577,7 @@ Error generating stack: ` + l.message + `
               case 3:
                 A.flags = A.flags & -65537 | 128;
               case 0:
-                if (A = U.payload, m = typeof A == "function" ? A.call(J, S, m) : A, m == null) break t;
+                if (A = w.payload, m = typeof A == "function" ? A.call(J, S, m) : A, m == null) break t;
                 S = L({}, S, m);
                 break t;
               case 2:
@@ -3613,20 +3613,20 @@ Error generating stack: ` + l.message + `
       for (t.callbacks = null, t = 0; t < e.length; t++)
         ls(e[t], a);
   }
-  var Ue = Va(null), Ku = Va(0);
+  var we = Va(null), Ku = Va(0);
   function us(t, a) {
-    t = ye, zt(Ku, t), zt(Ue, a), ye = t | a.baseLanes;
+    t = ye, zt(Ku, t), zt(we, a), ye = t | a.baseLanes;
   }
   function Qc() {
-    zt(Ku, ye), zt(Ue, Ue.current);
+    zt(Ku, ye), zt(we, we.current);
   }
   function Xc() {
-    ye = Ku.current, Vt(Ue), Vt(Ku);
+    ye = Ku.current, Vt(we), Vt(Ku);
   }
   var Jt = Va(null), Pt = null;
-  function we(t) {
+  function Ue(t) {
     var a = t.alternate;
-    zt(kt, kt.current & 1), zt(Jt, t), Pt === null && (a === null || Ue.current !== null || a.memoizedState !== null) && (Pt = t);
+    zt(kt, kt.current & 1), zt(Jt, t), Pt === null && (a === null || we.current !== null || a.memoizedState !== null) && (Pt = t);
   }
   function Zc(t) {
     zt(kt, kt.current), zt(Jt, t), Pt === null && (Pt = t);
@@ -3668,7 +3668,7 @@ Error generating stack: ` + l.message + `
     }
     return null;
   }
-  var me = 0, K = null, yt = null, Ut = null, ku = !1, Zl = !1, dl = !1, Fu = 0, Yn = 0, Vl = null, F0 = 0;
+  var me = 0, K = null, yt = null, wt = null, ku = !1, Zl = !1, dl = !1, Fu = 0, Yn = 0, Vl = null, F0 = 0;
   function At() {
     throw Error(d(321));
   }
@@ -3689,15 +3689,15 @@ Error generating stack: ` + l.message + `
   function cs(t) {
     H.H = ei;
     var a = yt !== null && yt.next !== null;
-    if (me = 0, Ut = yt = K = null, ku = !1, Yn = 0, Vl = null, a) throw Error(d(300));
-    t === null || wt || (t = t.dependencies, t !== null && Yu(t) && (wt = !0));
+    if (me = 0, wt = yt = K = null, ku = !1, Yn = 0, Vl = null, a) throw Error(d(300));
+    t === null || Ut || (t = t.dependencies, t !== null && Yu(t) && (Ut = !0));
   }
   function rs(t, a, e, l) {
     K = t;
     var n = 0;
     do {
       if (Zl && (Vl = null), Yn = 0, Zl = !1, 25 <= n) throw Error(d(301));
-      if (n += 1, Ut = yt = null, t.updateQueue != null) {
+      if (n += 1, wt = yt = null, t.updateQueue != null) {
         var u = t.updateQueue;
         u.lastEffect = null, u.events = null, u.stores = null, u.memoCache != null && (u.memoCache.index = 0);
       }
@@ -3724,7 +3724,7 @@ Error generating stack: ` + l.message + `
       }
       ku = !1;
     }
-    me = 0, Ut = yt = K = null, Zl = !1, Yn = Fu = 0, Vl = null;
+    me = 0, wt = yt = K = null, Zl = !1, Yn = Fu = 0, Vl = null;
   }
   function aa() {
     var t = {
@@ -3734,16 +3734,16 @@ Error generating stack: ` + l.message + `
       queue: null,
       next: null
     };
-    return Ut === null ? K.memoizedState = Ut = t : Ut = Ut.next = t, Ut;
+    return wt === null ? K.memoizedState = wt = t : wt = wt.next = t, wt;
   }
   function Mt() {
     if (yt === null) {
       var t = K.alternate;
       t = t !== null ? t.memoizedState : null;
     } else t = yt.next;
-    var a = Ut === null ? K.memoizedState : Ut.next;
+    var a = wt === null ? K.memoizedState : wt.next;
     if (a !== null)
-      Ut = a, yt = t;
+      wt = a, yt = t;
     else {
       if (t === null)
         throw K.alternate === null ? Error(d(467)) : Error(d(310));
@@ -3753,16 +3753,16 @@ Error generating stack: ` + l.message + `
         baseQueue: yt.baseQueue,
         queue: yt.queue,
         next: null
-      }, Ut === null ? K.memoizedState = Ut = t : Ut = Ut.next = t;
+      }, wt === null ? K.memoizedState = wt = t : wt = wt.next = t;
     }
-    return Ut;
+    return wt;
   }
   function $u() {
     return { lastEffect: null, events: null, stores: null, memoCache: null };
   }
   function Gn(t) {
     var a = Yn;
-    return Yn += 1, Vl === null && (Vl = []), t = Io(Vl, t, a), a = K, (Ut === null ? a.memoizedState : Ut.next) === null && (a = a.alternate, H.H = a === null || a.memoizedState === null ? Zs : Vs), t;
+    return Yn += 1, Vl === null && (Vl = []), t = Io(Vl, t, a), a = K, (wt === null ? a.memoizedState : wt.next) === null && (a = a.alternate, H.H = a === null || a.memoizedState === null ? Zs : Vs), t;
   }
   function Wu(t) {
     if (t !== null && typeof t == "object") {
@@ -3851,7 +3851,7 @@ Error generating stack: ` + l.message + `
           }, f === null ? (c = f = m, i = u) : f = f.next = m, K.lanes |= S, Ye |= S;
         h = h.next;
       } while (h !== null && h !== a);
-      if (f === null ? i = u : f.next = c, !ba(u, t.memoizedState) && (wt = !0, b && (e = Gl, e !== null)))
+      if (f === null ? i = u : f.next = c, !ba(u, t.memoizedState) && (Ut = !0, b && (e = Gl, e !== null)))
         throw e;
       t.memoizedState = u, t.baseState = i, t.baseQueue = f, l.lastRenderedState = u;
     }
@@ -3868,7 +3868,7 @@ Error generating stack: ` + l.message + `
       do
         u = t(u, i.action), i = i.next;
       while (i !== n);
-      ba(u, a.memoizedState) || (wt = !0), a.memoizedState = u, a.baseQueue === null && (a.baseState = u), e.lastRenderedState = u;
+      ba(u, a.memoizedState) || (Ut = !0), a.memoizedState = u, a.baseQueue === null && (a.baseState = u), e.lastRenderedState = u;
     }
     return [u, l];
   }
@@ -3882,9 +3882,9 @@ Error generating stack: ` + l.message + `
       (yt || n).memoizedState,
       e
     );
-    if (i && (n.memoizedState = e, wt = !0), n = n.queue, ar(ds.bind(null, l, n, t), [
+    if (i && (n.memoizedState = e, Ut = !0), n = n.queue, ar(ds.bind(null, l, n, t), [
       t
-    ]), t = n.getSnapshot !== a || i || Ut !== null && (Ut.memoizedState.tag & 1) !== 0, Ll(
+    ]), t = n.getSnapshot !== a || i || wt !== null && (wt.memoizedState.tag & 1) !== 0, Ll(
       t ? 9 : 8,
       { destroy: void 0 },
       ss.bind(null, l, n, e, a),
@@ -4031,7 +4031,7 @@ Error generating stack: ` + l.message + `
                     n = null;
                     break a;
                   }
-                  if (n = wa(
+                  if (n = Ua(
                     n.nextSibling
                   ), n === null) {
                     n = null;
@@ -4041,7 +4041,7 @@ Error generating stack: ` + l.message + `
                 u = n.data, n = u === "F!" || u === "F" ? n : null;
               }
               if (n) {
-                St = wa(
+                St = Ua(
                   n.nextSibling
                 ), l = n.data === "F!";
                 break t;
@@ -4197,7 +4197,7 @@ Error generating stack: ` + l.message + `
     var l = e.memoizedState;
     return a !== null && Lc(a, l[1]) ? l[0] : (e.memoizedState = [t, a], t);
   }
-  function Us(t, a) {
+  function ws(t, a) {
     var e = Mt();
     a = a === void 0 ? null : a;
     var l = e.memoizedState;
@@ -4216,8 +4216,8 @@ Error generating stack: ` + l.message + `
   function lr(t, a, e) {
     return e === void 0 || (me & 1073741824) !== 0 && (at & 261930) === 0 ? t.memoizedState = a : (t.memoizedState = e, t = Zd(), K.lanes |= t, Ye |= t, e);
   }
-  function ws(t, a, e, l) {
-    return ba(e, a) ? e : Ue.current !== null ? (t = lr(t, e, l), ba(t, a) || (wt = !0), t) : (me & 106) === 0 || (me & 1073741824) !== 0 && (at & 261930) === 0 ? (wt = !0, t.memoizedState = e) : (t = Zd(), K.lanes |= t, Ye |= t, a);
+  function Us(t, a, e, l) {
+    return ba(e, a) ? e : we.current !== null ? (t = lr(t, e, l), ba(t, a) || (Ut = !0), t) : (me & 106) === 0 || (me & 1073741824) !== 0 && (at & 261930) === 0 ? (Ut = !0, t.memoizedState = e) : (t = Zd(), K.lanes |= t, Ye |= t, a);
   }
   function Rs(t, a, e, l, n) {
     var u = Z.p;
@@ -4328,7 +4328,7 @@ Error generating stack: ` + l.message + `
           var e = Ea();
           t = Ce(e);
           var l = De(a, t, e);
-          l !== null && (sa(l, a, e), Rn(l, a, e)), a = { cache: Uc() }, t.payload = a;
+          l !== null && (sa(l, a, e), Rn(l, a, e)), a = { cache: wc() }, t.payload = a;
           return;
       }
       a = a.return;
@@ -4604,7 +4604,7 @@ Error generating stack: ` + l.message + `
     useImperativeHandle: Cs,
     useInsertionEffect: As,
     useLayoutEffect: js,
-    useMemo: Us,
+    useMemo: ws,
     useReducer: Iu,
     useRef: _s,
     useState: function() {
@@ -4613,7 +4613,7 @@ Error generating stack: ` + l.message + `
     useDebugValue: er,
     useDeferredValue: function(t, a) {
       var e = Mt();
-      return ws(
+      return Us(
         e,
         yt.memoizedState,
         t,
@@ -4648,7 +4648,7 @@ Error generating stack: ` + l.message + `
     useImperativeHandle: Cs,
     useInsertionEffect: As,
     useLayoutEffect: js,
-    useMemo: Us,
+    useMemo: ws,
     useReducer: Ic,
     useRef: _s,
     useState: function() {
@@ -4657,7 +4657,7 @@ Error generating stack: ` + l.message + `
     useDebugValue: er,
     useDeferredValue: function(t, a) {
       var e = Mt();
-      return yt === null ? lr(e, t, a) : ws(
+      return yt === null ? lr(e, t, a) : Us(
         e,
         yt.memoizedState,
         t,
@@ -4841,7 +4841,7 @@ Error generating stack: ` + l.message + `
     } while (e !== null);
     return !1;
   }
-  var or = Error(d(461)), wt = !1;
+  var or = Error(d(461)), Ut = !1;
   function qt(t, a, e, l) {
     a.child = t === null ? es(a, null, e, l) : sl(
       a,
@@ -4865,7 +4865,7 @@ Error generating stack: ` + l.message + `
       i,
       u,
       n
-    ), c = Jc(), t !== null && !wt ? (kc(t, a, n), he(t, a, n)) : (F && c && Hu(a), a.flags |= 1, qt(t, a, l, n), a.child);
+    ), c = Jc(), t !== null && !Ut ? (kc(t, a, n), he(t, a, n)) : (F && c && Hu(a), a.flags |= 1, qt(t, a, l, n), a.child);
   }
   function td(t, a, e, l, n) {
     if (t === null) {
@@ -4876,7 +4876,7 @@ Error generating stack: ` + l.message + `
         u,
         l,
         n
-      )) : (t = wu(
+      )) : (t = Uu(
         e.type,
         null,
         l,
@@ -4896,8 +4896,8 @@ Error generating stack: ` + l.message + `
     if (t !== null) {
       var u = t.memoizedProps;
       if (On(u, l) && t.ref === a.ref)
-        if (wt = !1, a.pendingProps = l = u, yr(t, n))
-          (t.flags & 131072) !== 0 && (wt = !0);
+        if (Ut = !1, a.pendingProps = l = u, yr(t, n))
+          (t.flags & 131072) !== 0 && (Ut = !0);
         else
           return a.lanes = t.lanes, he(t, a, n);
     }
@@ -5004,8 +5004,8 @@ Error generating stack: ` + l.message + `
         else if (a.memoizedState !== null)
           a.child = t.child, a.flags |= 128, a = null;
         else throw Error(d(558));
-      else if (wt || ul(t, a, e, !1), n = (e & t.childLanes) !== 0, wt || n) {
-        if (Ue.current === null) {
+      else if (Ut || ul(t, a, e, !1), n = (e & t.childLanes) !== 0, Ut || n) {
+        if (we.current === null) {
           if (l = xt, l !== null && (i = Zf(l, e), i !== 0 && i !== u.retryLane))
             throw u.retryLane = i, al(t, i), sa(l, t, i), or;
           Ei();
@@ -5016,7 +5016,7 @@ Error generating stack: ` + l.message + `
           e
         );
       } else
-        t = u.treeContext, St = wa(i.nextSibling), Gt = a, F = !0, Ne = null, Da = !1, t !== null && Vo(a, t), a = ni(a, l), a.flags |= 134221824;
+        t = u.treeContext, St = Ua(i.nextSibling), Gt = a, F = !0, Ne = null, Da = !1, t !== null && Vo(a, t), a = ni(a, l), a.flags |= 134221824;
       return a;
     }
     return t = oe(t.child, {
@@ -5042,7 +5042,7 @@ Error generating stack: ` + l.message + `
       l,
       void 0,
       n
-    ), l = Jc(), t !== null && !wt ? (kc(t, a, n), he(t, a, n)) : (F && l && Hu(a), a.flags |= 1, qt(t, a, e, n), a.child);
+    ), l = Jc(), t !== null && !Ut ? (kc(t, a, n), he(t, a, n)) : (F && l && Hu(a), a.flags |= 1, qt(t, a, e, n), a.child);
   }
   function ud(t, a, e, l, n, u) {
     return il(a), a.updateQueue = null, e = rs(
@@ -5050,7 +5050,7 @@ Error generating stack: ` + l.message + `
       l,
       e,
       n
-    ), cs(t), l = Jc(), t !== null && !wt ? (kc(t, a, u), he(t, a, u)) : (F && l && Hu(a), a.flags |= 1, qt(t, a, e, u), a.child);
+    ), cs(t), l = Jc(), t !== null && !Ut ? (kc(t, a, u), he(t, a, u)) : (F && l && Hu(a), a.flags |= 1, qt(t, a, e, u), a.child);
   }
   function id(t, a, e, l, n) {
     if (il(a), a.stateNode === null) {
@@ -5151,7 +5151,7 @@ Error generating stack: ` + l.message + `
     var l = a.pendingProps, n = !1, u = (a.flags & 128) !== 0, i;
     if ((i = u) || (i = t !== null && t.memoizedState === null ? !1 : (kt.current & 2) !== 0), i && (n = !0, a.flags &= -129), i = (a.flags & 32) !== 0, a.flags &= -33, t === null) {
       if (F) {
-        if (n ? we(a) : Re(), (t = St) ? (t = Mg(
+        if (n ? Ue(a) : Re(), (t = St) ? (t = Mg(
           t,
           Da
         ), t = t !== null && t.data !== "&" ? t : null, t !== null && (a.memoizedState = {
@@ -5174,7 +5174,7 @@ Error generating stack: ` + l.message + `
         t,
         i,
         e
-      ), a.memoizedState = dr, Xn(null, l)) : (we(a), pr(a, u));
+      ), a.memoizedState = dr, Xn(null, l)) : (Ue(a), pr(a, u));
     }
     var c = t.memoizedState;
     if (c !== null) {
@@ -5206,7 +5206,7 @@ Error generating stack: ` + l.message + `
       t,
       i,
       e
-    ), a.memoizedState = dr, Xn(t.child, l)) : (we(a), e = t.child, t = e.sibling, e = oe(e, {
+    ), a.memoizedState = dr, Xn(t.child, l)) : (Ue(a), e = t.child, t = e.sibling, e = oe(e, {
       mode: "visible",
       children: l.children
     }), e.return = a, e.sibling = null, t !== null && (i = a.deletions, i === null ? (a.deletions = [t], a.flags |= 16) : i.push(t)), a.child = e, a.memoizedState = null, e);
@@ -5228,7 +5228,7 @@ Error generating stack: ` + l.message + `
   }
   function ip(t, a, e, l, n, u, i, c) {
     if (e)
-      return a.flags & 256 ? (we(a), a.flags &= -257, ii(
+      return a.flags & 256 ? (Ue(a), a.flags &= -257, ii(
         t,
         a,
         c
@@ -5245,7 +5245,7 @@ Error generating stack: ` + l.message + `
         l,
         c
       ), a.memoizedState = dr, Xn(null, n));
-    if (we(a), mf(u)) {
+    if (Ue(a), mf(u)) {
       if (l = u.nextSibling && u.nextSibling.dataset, l) var f = l.dgst;
       return l = f, l !== "" && (n = Error(d(419)), n.stack = "", n.digest = l, Mn({ value: n, source: null, stack: null })), ii(
         t,
@@ -5253,8 +5253,8 @@ Error generating stack: ` + l.message + `
         c
       );
     }
-    if (wt || ul(t, a, c, !1), l = (c & t.childLanes) !== 0, wt || l) {
-      if (Ue.current !== null)
+    if (Ut || ul(t, a, c, !1), l = (c & t.childLanes) !== 0, Ut || l) {
+      if (we.current !== null)
         return ii(
           t,
           a,
@@ -5271,7 +5271,7 @@ Error generating stack: ` + l.message + `
         c
       );
     }
-    return gf(u) ? (a.flags |= 192, a.child = t.child, null) : (t = i.treeContext, St = wa(u.nextSibling), Gt = a, F = !0, Ne = null, Da = !1, t !== null && Vo(a, t), a = pr(
+    return gf(u) ? (a.flags |= 192, a.child = t.child, null) : (t = i.treeContext, St = Ua(u.nextSibling), Gt = a, F = !0, Ne = null, Da = !1, t !== null && Vo(a, t), a = pr(
       a,
       n.children
     ), a.flags |= 134221824, a);
@@ -5439,7 +5439,7 @@ Error generating stack: ` + l.message + `
         var l = a.memoizedState;
         if (l !== null) {
           if (l.dehydrated !== null)
-            return we(a), a.flags |= 128, null;
+            return Ue(a), a.flags |= 128, null;
           l = ul(
             t,
             a,
@@ -5447,13 +5447,13 @@ Error generating stack: ` + l.message + `
             !1
           );
           var n = a.child.childLanes;
-          return l || (e & n) !== 0 ? rd(t, a, e) : (we(a), t = he(
+          return l || (e & n) !== 0 ? rd(t, a, e) : (Ue(a), t = he(
             t,
             a,
             e
           ), t !== null ? t.sibling : null);
         }
-        we(a);
+        Ue(a);
         break;
       case 19:
         if (a.flags & 128)
@@ -5493,18 +5493,18 @@ Error generating stack: ` + l.message + `
   function dd(t, a, e) {
     if (t !== null)
       if (t.memoizedProps !== a.pendingProps)
-        wt = !0;
+        Ut = !0;
       else {
         if (!yr(t, e) && (a.flags & 128) === 0)
-          return wt = !1, cp(
+          return Ut = !1, cp(
             t,
             a,
             e
           );
-        wt = (t.flags & 131072) !== 0;
+        Ut = (t.flags & 131072) !== 0;
       }
     else
-      wt = !1, F && (a.flags & 1048576) !== 0 && Zo(a, jn, a.index);
+      Ut = !1, F && (a.flags & 1048576) !== 0 && Zo(a, jn, a.index);
     switch (a.lanes = 0, a.tag) {
       case 16:
         t: {
@@ -5623,7 +5623,7 @@ Error generating stack: ` + l.message + `
                 default:
                   t = t.nodeName === "HTML" ? t.ownerDocument.body : t;
               }
-              for (St = wa(t.firstChild), Gt = a, F = !0, Ne = null, Da = !0, e = es(
+              for (St = Ua(t.firstChild), Gt = a, F = !0, Ne = null, Da = !0, e = es(
                 a,
                 null,
                 l,
@@ -5663,11 +5663,11 @@ Error generating stack: ` + l.message + `
           t.memoizedState
         ), null;
       case 27:
-        return Li(a), t === null && F && (l = a.stateNode = Ug(
+        return Li(a), t === null && F && (l = a.stateNode = wg(
           a.type,
           a.pendingProps,
           xe.current
-        ), Gt = a, Da = !0, n = St, Ze(a.type) ? (pf = n, St = wa(l.firstChild)) : St = n), qt(
+        ), Gt = a, Da = !0, n = St, Ze(a.type) ? (pf = n, St = Ua(l.firstChild)) : St = n), qt(
           t,
           a,
           a.pendingProps.children,
@@ -5679,7 +5679,7 @@ Error generating stack: ` + l.message + `
           a.type,
           a.pendingProps,
           Da
-        ), l !== null ? (a.stateNode = l, Gt = a, St = wa(l.firstChild), Da = !1, n = !0) : n = !1), n || Oe(a)), Li(a), n = a.type, u = a.pendingProps, i = t !== null ? t.memoizedProps : null, l = u.children, uf(n, u) ? l = null : i !== null && uf(n, i) && (a.flags |= 32), a.memoizedState !== null && (n = Kc(
+        ), l !== null ? (a.stateNode = l, Gt = a, St = Ua(l.firstChild), Da = !1, n = !0) : n = !1), n || Oe(a)), Li(a), n = a.type, u = a.pendingProps, i = t !== null ? t.memoizedProps : null, l = u.children, uf(n, u) ? l = null : i !== null && uf(n, i) && (a.flags |= 32), a.memoizedState !== null && (n = Kc(
           t,
           a,
           $0,
@@ -5761,7 +5761,7 @@ Error generating stack: ` + l.message + `
           a.pendingProps
         );
       case 24:
-        return il(a), l = Kt(Dt), t === null ? (n = Rc(), n === null && (n = xt, u = Uc(), n.pooledCache = u, u.refCount++, u !== null && (n.pooledCacheLanes |= e), n = u), a.memoizedState = { parent: l, cache: n }, qc(a), Ae(a, Dt, n)) : ((t.lanes & e) !== 0 && (Bc(t, a), qn(a, null, null, e), Hn()), n = t.memoizedState, u = a.memoizedState, n.parent !== l ? (n = { parent: l, cache: l }, a.memoizedState = n, a.lanes === 0 && (a.memoizedState = a.updateQueue.baseState = n), Ae(a, Dt, l)) : (l = u.cache, Ae(a, Dt, l), l !== n.cache && Dc(
+        return il(a), l = Kt(Dt), t === null ? (n = Rc(), n === null && (n = xt, u = wc(), n.pooledCache = u, u.refCount++, u !== null && (n.pooledCacheLanes |= e), n = u), a.memoizedState = { parent: l, cache: n }, qc(a), Ae(a, Dt, n)) : ((t.lanes & e) !== 0 && (Bc(t, a), qn(a, null, null, e), Hn()), n = t.memoizedState, u = a.memoizedState, n.parent !== l ? (n = { parent: l, cache: l }, a.memoizedState = n, a.lanes === 0 && (a.memoizedState = a.updateQueue.baseState = n), Ae(a, Dt, l)) : (l = u.cache, Ae(a, Dt, l), l !== n.cache && Dc(
           a,
           [Dt],
           e,
@@ -5875,7 +5875,7 @@ Error generating stack: ` + l.message + `
               throw Error(d(166));
             return Tt(a), a.subtreeFlags &= -33554433, null;
           }
-          t = La.current, Yl(a) ? Lo(a) : (t = Ug(n, l, e), a.stateNode = t, ve(a));
+          t = La.current, Yl(a) ? Lo(a) : (t = wg(n, l, e), a.stateNode = t, ve(a));
         }
         return Tt(a), a.subtreeFlags &= -33554433, null;
       case 5:
@@ -6846,7 +6846,7 @@ Error generating stack: ` + l.message + `
         te(t, e);
     }
   }
-  function Ur(t, a) {
+  function wr(t, a) {
     for (t = t.child; t !== null; )
       Ad(t, a), t = t.sibling;
   }
@@ -6866,7 +6866,7 @@ Error generating stack: ` + l.message + `
         } catch (f) {
           pt(t, t.return, f);
         }
-        wr(t, a);
+        Ur(t, a);
         break;
       case 6:
         try {
@@ -6885,13 +6885,13 @@ Error generating stack: ` + l.message + `
         break;
       case 22:
       case 23:
-        t.memoizedState === null && Ur(t, a);
+        t.memoizedState === null && wr(t, a);
         break;
       default:
-        Ur(t, a);
+        wr(t, a);
     }
   }
-  function wr(t, a) {
+  function Ur(t, a) {
     if (t.subtreeFlags & 67108864)
       for (t = t.child; t !== null; ) {
         t: {
@@ -6901,10 +6901,10 @@ Error generating stack: ` + l.message + `
               Ad(e, l);
               break t;
             case 22:
-              e.memoizedState === null && wr(e, l);
+              e.memoizedState === null && Ur(e, l);
               break t;
             default:
-              wr(e, l);
+              Ur(e, l);
           }
         }
         t = t.sibling;
@@ -6940,7 +6940,7 @@ Error generating stack: ` + l.message + `
           t,
           a,
           e
-        ), wg(
+        ), Ug(
           e.stateNode,
           e.type,
           e.memoizedProps
@@ -7114,10 +7114,10 @@ Error generating stack: ` + l.message + `
       }
     if (a.subtreeFlags & 13886)
       for (a = a.child; a !== null; )
-        Ud(a, t, e), a = a.sibling;
+        wd(a, t, e), a = a.sibling;
   }
   var Ga = null;
-  function Ud(t, a, e) {
+  function wd(t, a, e) {
     var l = t.alternate, n = t.flags;
     switch (t.tag) {
       case 0:
@@ -7247,7 +7247,7 @@ Error generating stack: ` + l.message + `
           } catch (b) {
             pt(t, t.return, b);
           }
-        Cr && (Cr = !1, wd(t)), rt = !1;
+        Cr && (Cr = !1, Ud(t)), rt = !1;
         break;
       case 4:
         n = Ia, Ia = Qt, l = Pf(), u = Ga, Ga = au(
@@ -7266,7 +7266,7 @@ Error generating stack: ` + l.message + `
       case 22:
         u = t.memoizedState !== null, i = l !== null && l.memoizedState !== null;
         var c = Qt, f = dt, h = Ia;
-        Qt = c || u, Ia = h || u, dt = f || i, ea(a, t, e), dt = f, Ia = h, Qt = c, la(t), n & 8192 && (a = t.stateNode, a._visibility = u ? a._visibility & -2 : a._visibility | 1, !u || l === null || i || Qt || dt || (a = i || dt, e = Qt, l = dt, Qt = u || Qt, dt = a, qe(t, 2), Qt = e, dt = l), !u && Ia || Ur(t, u)), n & 4 && (a = t.updateQueue, a !== null && (e = a.retryQueue, e !== null && (a.retryQueue = null, hi(t, e))));
+        Qt = c || u, Ia = h || u, dt = f || i, ea(a, t, e), dt = f, Ia = h, Qt = c, la(t), n & 8192 && (a = t.stateNode, a._visibility = u ? a._visibility & -2 : a._visibility | 1, !u || l === null || i || Qt || dt || (a = i || dt, e = Qt, l = dt, Qt = u || Qt, dt = a, qe(t, 2), Qt = e, dt = l), !u && Ia || wr(t, u)), n & 4 && (a = t.updateQueue, a !== null && (e = a.retryQueue, e !== null && (a.retryQueue = null, hi(t, e))));
         break;
       case 19:
         ea(a, t, e), la(t), n & 4 && (a = t.updateQueue, a !== null && (t.updateQueue = null, hi(t, a)));
@@ -7348,11 +7348,11 @@ Error generating stack: ` + l.message + `
     }
     a & 4096 && (t.flags &= -4097);
   }
-  function wd(t) {
+  function Ud(t) {
     if (t.subtreeFlags & 1024)
       for (t = t.child; t !== null; ) {
         var a = t;
-        wd(a), a.tag === 5 && a.flags & 1024 && (a = a.stateNode, dn = !0, a.reset(), dn = !1), t = t.sibling;
+        Ud(a), a.tag === 5 && a.flags & 1024 && (a = a.stateNode, dn = !0, a.reset(), dn = !1), t = t.sibling;
       }
   }
   function kl(t, a) {
@@ -7461,7 +7461,7 @@ Error generating stack: ` + l.message + `
           );
           break;
         case 27:
-          (l & 2) !== 0 && wg(
+          (l & 2) !== 0 && Ug(
             e.stateNode,
             e.type,
             e.memoizedProps
@@ -7618,7 +7618,7 @@ Error generating stack: ` + l.message + `
   function Hr(t, a) {
     t = null, a.alternate !== null && (t = a.alternate.memoizedState.cache), a = a.memoizedState.cache, a !== t && (a.refCount++, t != null && Cn(t));
   }
-  function Ua(t, a, e, l) {
+  function wa(t, a, e, l) {
     var n = (e & 335544064) === e;
     if (a.subtreeFlags & (n ? 10262 : 10256))
       for (a = a.child; a !== null; )
@@ -7638,7 +7638,7 @@ Error generating stack: ` + l.message + `
       case 0:
       case 11:
       case 15:
-        Ua(
+        wa(
           t,
           a,
           e,
@@ -7646,7 +7646,7 @@ Error generating stack: ` + l.message + `
         ), u & 2048 && Vn(9, a);
         break;
       case 1:
-        Ua(
+        wa(
           t,
           a,
           e,
@@ -7654,7 +7654,7 @@ Error generating stack: ` + l.message + `
         );
         break;
       case 3:
-        Ua(
+        wa(
           t,
           a,
           e,
@@ -7663,7 +7663,7 @@ Error generating stack: ` + l.message + `
         break;
       case 12:
         if (u & 2048) {
-          Ua(
+          wa(
             t,
             a,
             e,
@@ -7681,7 +7681,7 @@ Error generating stack: ` + l.message + `
             pt(a, a.return, h);
           }
         } else
-          Ua(
+          wa(
             t,
             a,
             e,
@@ -7689,7 +7689,7 @@ Error generating stack: ` + l.message + `
           );
         break;
       case 31:
-        Ua(
+        wa(
           t,
           a,
           e,
@@ -7697,7 +7697,7 @@ Error generating stack: ` + l.message + `
         );
         break;
       case 13:
-        Ua(
+        wa(
           t,
           a,
           e,
@@ -7707,7 +7707,7 @@ Error generating stack: ` + l.message + `
       case 23:
         break;
       case 22:
-        i = a.stateNode, c = a.alternate, a.memoizedState !== null ? (n && c !== null && c.memoizedState === null && gi(c), i._visibility & 2 ? Ua(
+        i = a.stateNode, c = a.alternate, a.memoizedState !== null ? (n && c !== null && c.memoizedState === null && gi(c), i._visibility & 2 ? wa(
           t,
           a,
           e,
@@ -7715,7 +7715,7 @@ Error generating stack: ` + l.message + `
         ) : Jn(
           t,
           a
-        )) : (n && c !== null && c.memoizedState !== null && gi(a), i._visibility & 2 ? Ua(
+        )) : (n && c !== null && c.memoizedState !== null && gi(a), i._visibility & 2 ? wa(
           t,
           a,
           e,
@@ -7729,7 +7729,7 @@ Error generating stack: ` + l.message + `
         ))), u & 2048 && Rr(c, a);
         break;
       case 24:
-        Ua(
+        wa(
           t,
           a,
           e,
@@ -7737,7 +7737,7 @@ Error generating stack: ` + l.message + `
         ), u & 2048 && Hr(a.alternate, a);
         break;
       case 30:
-        n && (u = a.alternate, u !== null && (Wa(u.child, !0), Wa(a.child, !0))), Ua(
+        n && (u = a.alternate, u !== null && (Wa(u.child, !0), Wa(a.child, !0))), wa(
           t,
           a,
           e,
@@ -7745,7 +7745,7 @@ Error generating stack: ` + l.message + `
         );
         break;
       default:
-        Ua(
+        wa(
           t,
           a,
           e,
@@ -8180,8 +8180,8 @@ Error generating stack: ` + l.message + `
   }
   function Ld(t, a, e, l, n, u, i, c, f, h, b, S, m, y) {
     t.timeoutHandle = -1;
-    var A = a.subtreeFlags, U = (u & 335544064) === u;
-    if (S = null, (U || A & 8192 || (A & 16785408) === 16785408) && (S = {
+    var A = a.subtreeFlags, w = (u & 335544064) === u;
+    if (S = null, (w || A & 8192 || (A & 16785408) === 16785408) && (S = {
       stylesheets: null,
       count: 0,
       imgCount: 0,
@@ -8194,7 +8194,7 @@ Error generating stack: ` + l.message + `
       a,
       u,
       S
-    ), U && (A = S, U = t.containerInfo, U = (U.nodeType === 9 ? U : U.ownerDocument).__reactViewTransition, U != null && (A.count++, A.waitingForViewTransition = !0, A = nu.bind(A), U.finished.then(A, A))), A = (u & 62914560) === u ? bi - pa() : (u & 4194048) === u ? Qd - pa() : 0, A = yh(
+    ), w && (A = S, w = t.containerInfo, w = (w.nodeType === 9 ? w : w.ownerDocument).__reactViewTransition, w != null && (A.count++, A.waitingForViewTransition = !0, A = nu.bind(A), w.finished.then(A, A))), A = (u & 62914560) === u ? bi - pa() : (u & 4194048) === u ? Qd - pa() : 0, A = yh(
       S,
       A
     ), A !== null)) {
@@ -8277,7 +8277,7 @@ Error generating stack: ` + l.message + `
       if (mt === 0)
         var t = W.return;
       else
-        t = W, de = nl = null, Fc(t), Xl = null, wn = 0, t = W;
+        t = W, de = nl = null, Fc(t), Xl = null, Un = 0, t = W;
       for (; t !== null; )
         md(t.alternate, t), t = t.return;
       W = null;
@@ -8429,7 +8429,7 @@ Error generating stack: ` + l.message + `
     return de = nl = null, H.H = l, H.A = n, ot = e, W !== null ? 0 : (xt = null, at = 0, Cu(), jt);
   }
   function vp() {
-    for (; W !== null && !wm(); )
+    for (; W !== null && !Um(); )
       $d(W);
   }
   function $d(t) {
@@ -8470,7 +8470,7 @@ Error generating stack: ` + l.message + `
     t.memoizedProps = t.pendingProps, a === null ? _i(t) : W = a;
   }
   function ln(t, a, e, l) {
-    de = nl = null, Fc(a), Xl = null, wn = 0;
+    de = nl = null, Fc(a), Xl = null, Un = 0;
     var n = a.return;
     try {
       if (np(
@@ -8609,7 +8609,7 @@ Error generating stack: ` + l.message + `
         var u = ot;
         ot |= 4;
         try {
-          Kn = mi = !1, Ud(a, t, e), e = nf;
+          Kn = mi = !1, wd(a, t, e), e = nf;
           var i = Mo(t.containerInfo), c = e.focusedElem, f = e.selectionRange;
           if (i !== c && c && c.ownerDocument && jo(
             c.ownerDocument.documentElement,
@@ -8625,18 +8625,18 @@ Error generating stack: ` + l.message + `
               else {
                 var S = c.ownerDocument || document, m = S && S.defaultView || window;
                 if (m.getSelection) {
-                  var y = m.getSelection(), A = c.textContent.length, U = Math.min(f.start, A), J = f.end === void 0 ? U : Math.min(f.end, A);
-                  !y.extend && U > J && (i = J, J = U, U = i);
+                  var y = m.getSelection(), A = c.textContent.length, w = Math.min(f.start, A), J = f.end === void 0 ? w : Math.min(f.end, A);
+                  !y.extend && w > J && (i = J, J = w, w = i);
                   var p = Ao(
                     c,
-                    U
+                    w
                   ), g = Ao(
                     c,
                     J
                   );
                   if (p && g && (y.rangeCount !== 1 || y.anchorNode !== p.node || y.anchorOffset !== p.offset || y.focusNode !== g.node || y.focusOffset !== g.offset)) {
                     var v = S.createRange();
-                    v.setStart(p.node, p.offset), y.removeAllRanges(), U > J ? (y.addRange(v), y.extend(g.node, g.offset)) : (v.setEnd(g.node, g.offset), y.addRange(v));
+                    v.setStart(p.node, p.offset), y.removeAllRanges(), w > J ? (y.addRange(v), y.extend(g.node, g.offset)) : (v.setEnd(g.node, g.offset), y.addRange(v));
                   }
                 }
               }
@@ -8988,7 +8988,7 @@ Error generating stack: ` + l.message + `
       "on" + jp
     );
   }
-  Ba(Uo, "onAnimationEnd"), Ba(wo, "onAnimationIteration"), Ba(Ro, "onAnimationStart"), Ba("dblclick", "onDoubleClick"), Ba("focusin", "onFocus"), Ba("focusout", "onBlur"), Ba(B0, "onTransitionRun"), Ba(Y0, "onTransitionStart"), Ba(G0, "onTransitionCancel"), Ba(Ho, "onTransitionEnd"), Ol("onMouseEnter", ["mouseout", "mouseover"]), Ol("onMouseLeave", ["mouseout", "mouseover"]), Ol("onPointerEnter", ["pointerout", "pointerover"]), Ol("onPointerLeave", ["pointerout", "pointerover"]), Ie(
+  Ba(wo, "onAnimationEnd"), Ba(Uo, "onAnimationIteration"), Ba(Ro, "onAnimationStart"), Ba("dblclick", "onDoubleClick"), Ba("focusin", "onFocus"), Ba("focusout", "onBlur"), Ba(B0, "onTransitionRun"), Ba(Y0, "onTransitionStart"), Ba(G0, "onTransitionCancel"), Ba(Ho, "onTransitionEnd"), Ol("onMouseEnter", ["mouseout", "mouseover"]), Ol("onMouseLeave", ["mouseout", "mouseover"]), Ol("onPointerEnter", ["pointerout", "pointerover"]), Ol("onPointerLeave", ["pointerout", "pointerover"]), Ie(
     "onChange",
     "change click focusin focusout input keydown keyup selectionchange".split(" ")
   ), Ie(
@@ -9177,8 +9177,8 @@ Error generating stack: ` + l.message + `
             case "touchstart":
               y = b0;
               break;
-            case Uo:
             case wo:
+            case Uo:
             case Ro:
               y = u0;
               break;
@@ -9214,41 +9214,41 @@ Error generating stack: ` + l.message + `
             case "beforetoggle":
               y = _0;
           }
-          var U = (a & 4) !== 0, J = !U && (t === "scroll" || t === "scrollend"), p = U ? m !== null ? m + "Capture" : null : m;
-          U = [];
+          var w = (a & 4) !== 0, J = !w && (t === "scroll" || t === "scrollend"), p = w ? m !== null ? m + "Capture" : null : m;
+          w = [];
           for (var g = h, v; g !== null; ) {
             var z = g;
-            if (v = z.stateNode, z = z.tag, z !== 5 && z !== 26 && z !== 27 || v === null || p === null || (z = xn(g, p), z != null && U.push(
+            if (v = z.stateNode, z = z.tag, z !== 5 && z !== 26 && z !== 27 || v === null || p === null || (z = xn(g, p), z != null && w.push(
               Pn(g, z, v)
             )), J) break;
             g = g.return;
           }
-          0 < U.length && (m = new y(
+          0 < w.length && (m = new y(
             m,
             A,
             null,
             e,
             b
-          ), S.push({ event: m, listeners: U }));
+          ), S.push({ event: m, listeners: w }));
         }
       }
       if ((a & 7) === 0) {
         t: {
           if (y = t === "mouseover" || t === "pointerover", m = t === "mouseout" || t === "pointerout", y && e !== uc && (A = e.relatedTarget || e.fromElement) && (We(A) || A[El]))
             break t;
-          (m || y) && (A = b.window === b ? b : (y = b.ownerDocument) ? y.defaultView || y.parentWindow : window, m ? (y = e.relatedTarget || e.toElement, m = h, y = y ? We(y) : null, y !== null && (J = j(y), U = y.tag, y !== J || U !== 5 && U !== 27 && U !== 6) && (y = null)) : (m = null, y = h), m !== y && (U = so, z = "onMouseLeave", p = "onMouseEnter", g = "mouse", (t === "pointerout" || t === "pointerover") && (U = mo, z = "onPointerLeave", p = "onPointerEnter", g = "pointer"), J = m == null ? A : bn(m), v = y == null ? A : bn(y), A = new U(
+          (m || y) && (A = b.window === b ? b : (y = b.ownerDocument) ? y.defaultView || y.parentWindow : window, m ? (y = e.relatedTarget || e.toElement, m = h, y = y ? We(y) : null, y !== null && (J = j(y), w = y.tag, y !== J || w !== 5 && w !== 27 && w !== 6) && (y = null)) : (m = null, y = h), m !== y && (w = so, z = "onMouseLeave", p = "onMouseEnter", g = "mouse", (t === "pointerout" || t === "pointerover") && (w = mo, z = "onPointerLeave", p = "onPointerEnter", g = "pointer"), J = m == null ? A : bn(m), v = y == null ? A : bn(y), A = new w(
             z,
             g + "leave",
             m,
             e,
             b
-          ), A.target = J, A.relatedTarget = v, z = null, We(b) === h && (U = new U(
+          ), A.target = J, A.relatedTarget = v, z = null, We(b) === h && (w = new w(
             p,
             g + "enter",
             y,
             e,
             b
-          ), U.target = v, U.relatedTarget = J, z = U), J = z, U = m && y ? _t(
+          ), w.target = v, w.relatedTarget = J, z = w), J = z, w = m && y ? _t(
             m,
             y,
             Cp
@@ -9256,13 +9256,13 @@ Error generating stack: ` + l.message + `
             S,
             A,
             m,
-            U,
+            w,
             !1
           ), y !== null && J !== null && og(
             S,
             J,
             y,
-            U,
+            w,
             !0
           )));
         }
@@ -9273,11 +9273,11 @@ Error generating stack: ` + l.message + `
             if (To)
               C = R0;
             else {
-              C = U0;
+              C = w0;
               var et = D0;
             }
           else
-            y = m.nodeName, !y || y.toLowerCase() !== "input" || m.type !== "checkbox" && m.type !== "radio" ? h && nc(h.elementType) && (C = So) : C = w0;
+            y = m.nodeName, !y || y.toLowerCase() !== "input" || m.type !== "checkbox" && m.type !== "radio" ? h && nc(h.elementType) && (C = So) : C = U0;
           if (C && (C = C(t, h))) {
             zo(
               S,
@@ -9291,10 +9291,10 @@ Error generating stack: ` + l.message + `
         }
         switch (et = h ? bn(h) : window, t) {
           case "focusin":
-            (xo(et) || et.contentEditable === "true") && (Ul = et, bc = h, An = null);
+            (xo(et) || et.contentEditable === "true") && (wl = et, bc = h, An = null);
             break;
           case "focusout":
-            An = bc = Ul = null;
+            An = bc = wl = null;
             break;
           case "mousedown":
             xc = !0;
@@ -9392,10 +9392,10 @@ Error generating stack: ` + l.message + `
     }
     i.length !== 0 && t.push({ event: a, listeners: i });
   }
-  var Dp = /\r\n?/g, Up = /\u0000|\uFFFD/g;
+  var Dp = /\r\n?/g, wp = /\u0000|\uFFFD/g;
   function sg(t) {
     return (typeof t == "string" ? t : "" + t).replace(Dp, `
-`).replace(Up, "");
+`).replace(wp, "");
   }
   function dg(t, a) {
     return a = sg(a), sg(t) === a;
@@ -9904,7 +9904,7 @@ Error generating stack: ` + l.message + `
     for (c in e)
       e.hasOwnProperty(c) && (l = e[c], l != null && ht(t, a, c, l, e, null));
   }
-  var wp = {};
+  var Up = {};
   function Rp(t, a, e, l) {
     switch (a) {
       case "div":
@@ -10103,8 +10103,8 @@ Error generating stack: ` + l.message + `
       case "track":
       case "wbr":
       case "menuitem":
-        for (var U in e)
-          m = e[U], e.hasOwnProperty(U) && m != null && !l.hasOwnProperty(U) && ht(t, a, U, null, l, m);
+        for (var w in e)
+          m = e[w], e.hasOwnProperty(w) && m != null && !l.hasOwnProperty(w) && ht(t, a, w, null, l, m);
         for (h in l)
           if (m = l[h], y = e[h], l.hasOwnProperty(h) && m !== y && (m != null || y != null))
             switch (h) {
@@ -10318,26 +10318,26 @@ Error generating stack: ` + l.message + `
         update: function() {
           var m = h.defaultView, y = m.navigation && m.navigation.transition, A = h.fonts.status;
           l();
-          var U = [];
-          if (A === "loaded" && (Xp(h), h.fonts.status === "loading" && U.push(h.fonts.ready)), A = U.length, t !== null)
+          var w = [];
+          if (A === "loaded" && (Xp(h), h.fonts.status === "loading" && w.push(h.fonts.ready)), A = w.length, t !== null)
             for (var J = t.suspenseyImages, p = 0, g = 0; g < J.length; g++) {
               var v = J[g];
               if (!v.complete) {
                 var z = v.getBoundingClientRect();
                 if (0 < z.bottom && 0 < z.right && z.top < m.innerHeight && z.left < m.innerWidth) {
                   if (p += Zg(v), p > Di) {
-                    U.length = A;
+                    w.length = A;
                     break;
                   }
                   v = new Promise(
                     Zp.bind(v)
-                  ), U.push(v);
+                  ), w.push(v);
                 }
               }
             }
-          if (0 < U.length)
+          if (0 < w.length)
             return m = Promise.race([
-              Promise.all(U),
+              Promise.all(w),
               new Promise(function(C) {
                 return setTimeout(C, 500);
               })
@@ -10358,9 +10358,9 @@ Error generating stack: ` + l.message + `
           for (var m = h.documentElement.getAnimations({
             subtree: !0
           }), y = 0; y < m.length; y++) {
-            var A = m[y], U = A.effect, J = U.pseudoElement;
+            var A = m[y], w = A.effect, J = w.pseudoElement;
             if (J != null && J.startsWith("::view-transition")) {
-              S.push(A), A = U.getKeyframes();
+              S.push(A), A = w.getKeyframes();
               for (var p = J = void 0, g = !0, v = 0; v < A.length; v++) {
                 var z = A[v], C = z.width;
                 if (J === void 0) J = C;
@@ -10375,10 +10375,10 @@ Error generating stack: ` + l.message + `
                 }
                 delete z.width, delete z.height, z.transform === "none" && delete z.transform;
               }
-              g && J !== void 0 && p !== void 0 && (U.setKeyframes(A), g = getComputedStyle(
-                U.target,
-                U.pseudoElement
-              ), g.width !== J || g.height !== p) && (g = A[0], g.width = J, g.height = p, g = A[A.length - 1], g.width = J, g.height = p, U.setKeyframes(A));
+              g && J !== void 0 && p !== void 0 && (w.setKeyframes(A), g = getComputedStyle(
+                w.target,
+                w.pseudoElement
+              ), g.width !== J || g.height !== p) && (g = A[0], g.width = J, g.height = p, g = A[A.length - 1], g.width = J, g.height = p, w.setKeyframes(A));
             }
           }
           i();
@@ -10906,19 +10906,19 @@ Error generating stack: ` + l.message + `
         if (n.type === "hidden" && t.getAttribute("name") === u)
           return t;
       } else return t;
-      if (t = wa(t.nextSibling), t === null) break;
+      if (t = Ua(t.nextSibling), t === null) break;
     }
     return null;
   }
   function eh(t, a, e) {
     if (a === "") return null;
     for (; t.nodeType !== 3; )
-      if ((t.nodeType !== 1 || t.nodeName !== "INPUT" || t.type !== "hidden") && !e || (t = wa(t.nextSibling), t === null)) return null;
+      if ((t.nodeType !== 1 || t.nodeName !== "INPUT" || t.type !== "hidden") && !e || (t = Ua(t.nextSibling), t === null)) return null;
     return t;
   }
   function Mg(t, a) {
     for (; t.nodeType !== 8; )
-      if ((t.nodeType !== 1 || t.nodeName !== "INPUT" || t.type !== "hidden") && !a || (t = wa(t.nextSibling), t === null)) return null;
+      if ((t.nodeType !== 1 || t.nodeName !== "INPUT" || t.type !== "hidden") && !a || (t = Ua(t.nextSibling), t === null)) return null;
     return t;
   }
   function gf(t) {
@@ -10939,7 +10939,7 @@ Error generating stack: ` + l.message + `
       e.addEventListener("DOMContentLoaded", l), t._reactRetry = l;
     }
   }
-  function wa(t) {
+  function Ua(t) {
     for (; t != null; t = t.nextSibling) {
       var a = t.nodeType;
       if (a === 1 || a === 3) break;
@@ -10959,7 +10959,7 @@ Error generating stack: ` + l.message + `
         var e = t.data;
         if (e === "/$" || e === "/&") {
           if (a === 0)
-            return wa(t.nextSibling);
+            return Ua(t.nextSibling);
           a--;
         } else
           e !== "$" && e !== "$!" && e !== "$?" && e !== "$~" && e !== "&" || a++;
@@ -11002,7 +11002,7 @@ Error generating stack: ` + l.message + `
       });
     });
   }
-  function Ug(t, a, e) {
+  function wg(t, a, e) {
     switch (a = tu(e), t) {
       case "html":
         if (t = a.documentElement, !t) throw Error(d(452));
@@ -11017,10 +11017,10 @@ Error generating stack: ` + l.message + `
         throw Error(d(451));
     }
   }
-  function wg(t, a, e) {
+  function Ug(t, a, e) {
     for (var l in e) {
       var n = e[l];
-      e.hasOwnProperty(l) && n != null && ht(t, a, l, null, wp, n);
+      e.hasOwnProperty(l) && n != null && ht(t, a, l, null, Up, n);
     }
     e.dangerouslySetInnerHTML != null && (t.textContent = ""), t.onclick === Ka && (t.onclick = null), xu(t);
   }
@@ -11434,9 +11434,9 @@ Error generating stack: ` + l.message + `
   }
   var Di = 0;
   function yh(t, a) {
-    return t.stylesheets && t.count === 0 && wi(t, t.stylesheets), 0 < t.count || 0 < t.imgCount ? function(e) {
+    return t.stylesheets && t.count === 0 && Ui(t, t.stylesheets), 0 < t.count || 0 < t.imgCount ? function(e) {
       var l = setTimeout(function() {
-        if (t.stylesheets && wi(t, t.stylesheets), t.unsuspend) {
+        if (t.stylesheets && Ui(t, t.stylesheets), t.unsuspend) {
           var u = t.unsuspend;
           t.unsuspend = null, u();
         }
@@ -11444,7 +11444,7 @@ Error generating stack: ` + l.message + `
       0 < t.imgBytes && Di === 0 && (Di = 62500 * Hp());
       var n = setTimeout(
         function() {
-          if (t.waitingForImages = !1, t.count === 0 && (t.stylesheets && wi(t, t.stylesheets), t.unsuspend)) {
+          if (t.waitingForImages = !1, t.count === 0 && (t.stylesheets && Ui(t, t.stylesheets), t.unsuspend)) {
             var u = t.unsuspend;
             t.unsuspend = null, u();
           }
@@ -11458,7 +11458,7 @@ Error generating stack: ` + l.message + `
   }
   function Lg(t) {
     if (t.count === 0 && (t.imgCount === 0 || !t.waitingForImages)) {
-      if (t.stylesheets) wi(t, t.stylesheets);
+      if (t.stylesheets) Ui(t, t.stylesheets);
       else if (t.unsuspend) {
         var a = t.unsuspend;
         t.unsuspend = null, a();
@@ -11471,16 +11471,16 @@ Error generating stack: ` + l.message + `
   function bh() {
     this.imgCount--, Lg(this);
   }
-  var Ui = null;
-  function wi(t, a) {
-    t.stylesheets = null, t.unsuspend !== null && (t.count++, Ui = /* @__PURE__ */ new Map(), a.forEach(xh, t), Ui = null, nu.call(t));
+  var wi = null;
+  function Ui(t, a) {
+    t.stylesheets = null, t.unsuspend !== null && (t.count++, wi = /* @__PURE__ */ new Map(), a.forEach(xh, t), wi = null, nu.call(t));
   }
   function xh(t, a) {
     if (!(a.state.loading & 4)) {
-      var e = Ui.get(t);
+      var e = wi.get(t);
       if (e) var l = e.get(null);
       else {
-        e = /* @__PURE__ */ new Map(), Ui.set(t, e);
+        e = /* @__PURE__ */ new Map(), wi.set(t, e);
         for (var n = t.querySelectorAll(
           "link[data-precedence],style[data-precedence]"
         ), u = 0; u < n.length; u++) {
@@ -11514,7 +11514,7 @@ Error generating stack: ` + l.message + `
       b,
       S,
       c
-    ), a = 1, u === !0 && (a |= 24), u = ca(3, null, null, a), t.current = u, u.stateNode = t, a = Uc(), a.refCount++, t.pooledCache = a, a.refCount++, u.memoizedState = {
+    ), a = 1, u === !0 && (a |= 24), u = ca(3, null, null, a), t.current = u, u.stateNode = t, a = wc(), a.refCount++, t.pooledCache = a, a.refCount++, u.memoizedState = {
       element: l,
       isDehydrated: e,
       cache: a
@@ -12096,7 +12096,7 @@ function Bh() {
   return o(), Af.exports = qh(), Af.exports;
 }
 var Yh = Bh();
-const Gh = ":root{--ragbaz-ink: var(--ink, #172b31);--ragbaz-muted: var(--muted, #53656d);--ragbaz-surface: var(--surface, #fff);--ragbaz-inset: var(--bg, #f1f4f5);--ragbaz-edge: var(--line, #bac6cc);--ragbaz-focus: var(--accent, #174f98);--ragbaz-neutral-ink: #52616c;--ragbaz-neutral-bg: #f1f4f5;--ragbaz-active-ink: #174f98;--ragbaz-active-bg: #eaf3ff;--ragbaz-warning-ink: #785100;--ragbaz-warning-bg: #fff6d7;--ragbaz-danger-ink: #8f2544;--ragbaz-danger-bg: #fff0f3;--ragbaz-success-ink: #245b32;--ragbaz-success-bg: #eef9ef;--ragbaz-merged-ink: #67369d;--ragbaz-merged-bg: #f5eefa}@media(prefers-color-scheme:dark){:root{--ragbaz-neutral-ink: #d0dae0;--ragbaz-neutral-bg: #27323a;--ragbaz-active-ink: #b4d3ff;--ragbaz-active-bg: #1c3354;--ragbaz-warning-ink: #ffe29b;--ragbaz-warning-bg: #483911;--ragbaz-danger-ink: #ffb8c8;--ragbaz-danger-bg: #4e2130;--ragbaz-success-ink: #b3e6bc;--ragbaz-success-bg: #203c29;--ragbaz-merged-ink: #ddc4ff;--ragbaz-merged-bg: #39254f}}.ragbaz-icon{width:1.125rem;height:1.125rem;flex-shrink:0;vertical-align:middle}.ragbaz-status-pill{display:inline-flex;align-items:center;gap:.3rem;width:fit-content;max-width:100%;padding:.15rem .5rem;border:1px solid currentColor;border-radius:999px;font:650 .8125rem/1.5 system-ui,sans-serif;vertical-align:middle;overflow-wrap:anywhere;color:var(--ragbaz-neutral-ink);background:var(--ragbaz-neutral-bg)}.ragbaz-status-pill .ragbaz-icon{width:.875rem;height:.875rem}.ragbaz-status-pill[data-tone=active]{color:var(--ragbaz-active-ink);background:var(--ragbaz-active-bg)}.ragbaz-status-pill[data-tone=warning]{color:var(--ragbaz-warning-ink);background:var(--ragbaz-warning-bg)}.ragbaz-status-pill[data-tone=danger],.ragbaz-status-pill[data-tone=closed]{color:var(--ragbaz-danger-ink);background:var(--ragbaz-danger-bg)}.ragbaz-status-pill[data-tone=success]{color:var(--ragbaz-success-ink);background:var(--ragbaz-success-bg)}.ragbaz-status-pill[data-tone=merged]{color:var(--ragbaz-merged-ink);background:var(--ragbaz-merged-bg)}.ragbaz-action-unavailable{color:var(--ragbaz-muted);font-size:.875rem}.ragbaz-reference-links{margin-top:.625rem;border-top:1px dashed var(--ragbaz-edge);padding-top:.5rem}.ragbaz-reference-links ul{list-style:none;padding:0;margin:0;display:grid;gap:.375rem}.ragbaz-reference-link{display:flex;align-items:center;gap:.625rem;width:100%;min-height:44px;padding:.5625rem .6875rem;border:1px solid var(--ragbaz-edge);border-radius:.5rem;text-decoration:none;background:var(--ragbaz-surface);color:var(--ragbaz-focus);overflow-wrap:anywhere}.ragbaz-reference-link:hover{background:var(--ragbaz-inset);border-color:var(--ragbaz-focus)}.ragbaz-reference-link>.ragbaz-icon:last-child{margin-left:auto;width:.875rem;height:.875rem}.ragbaz-reference-copy{display:grid;gap:.2rem;min-width:0}.ragbaz-reference-kind{font-size:.75rem;color:var(--ragbaz-muted)}.ragbaz-reference-title{color:var(--ragbaz-ink);font-size:.875rem;font-weight:650}.ragbaz-reference-state{display:flex;flex-wrap:wrap;align-items:center;gap:.375rem;margin:.3125rem 0 .625rem;color:var(--ragbaz-muted);font-size:.75rem}.ragbaz-actor{display:inline-flex;flex-wrap:wrap;align-items:center;gap:.5rem;overflow-wrap:anywhere}.ragbaz-avatar{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;width:1.875rem;height:1.875rem;border-radius:50%;border:1px solid var(--ragbaz-edge);background:var(--ragbaz-inset);color:var(--ragbaz-ink)}.ragbaz-actor-kind{padding:.125rem .375rem;border:1px solid var(--ragbaz-edge);border-radius:.25rem;font-size:.75rem;text-transform:uppercase;color:var(--ragbaz-muted)}.ragbaz-inspector{width:min(760px,92vw);max-height:88dvh;overflow:auto;border:1px solid var(--ragbaz-edge);border-radius:1rem;padding:1.5rem;color:var(--ragbaz-ink);background:var(--ragbaz-surface)}.ragbaz-inspector::backdrop{background:#10232f99}.ragbaz-inspector-header{display:flex;flex-wrap:wrap;gap:1rem;align-items:start;justify-content:space-between;margin-bottom:1.25rem}.ragbaz-inspector-header h2{font-size:1.375rem;margin:0}.ragbaz-inspector-header button{min-height:44px}.ragbaz-inspector :focus-visible,.ragbaz-reference-link:focus-visible{outline:3px solid var(--ragbaz-focus);outline-offset:3px}.ragbaz-keyboard-legend dl{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:.75rem 1rem;font-size:.875rem}.ragbaz-keyboard-legend dd{margin:0}.ragbaz-keyboard-legend kbd{display:inline-block;margin:.125rem .25rem .125rem 0;padding:.125rem .375rem;border:1px solid var(--ragbaz-edge);border-bottom-width:2px;border-radius:.25rem;font-size:.8125rem}.ragbaz-evidence-summary{display:inline-flex;flex-wrap:wrap;align-items:center;gap:.5rem}.ragbaz-evidence-summary meter{width:5rem;max-width:100%}.ragbaz-navigation-feedback{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem;padding:.5rem .75rem;border:2px solid var(--ragbaz-warning-ink);background:var(--ragbaz-warning-bg);color:var(--ragbaz-warning-ink)}.ragbaz-terminal-command{max-width:100%;color:var(--ragbaz-ink)}.ragbaz-terminal-command-inline{display:inline-flex;align-items:center;gap:.35rem;padding:.1rem .25rem;border:1px solid var(--ragbaz-edge);border-radius:.5rem;background:var(--ragbaz-inset);vertical-align:middle}.ragbaz-terminal-command-block{display:grid;gap:.35rem;padding:.5rem;border:1px solid var(--ragbaz-edge);border-radius:.5rem;background:var(--ragbaz-inset)}.ragbaz-command-description{margin:0;font-size:.875rem;color:var(--ragbaz-muted)}.ragbaz-command-line{display:flex;align-items:center;gap:.5rem;min-width:0}.ragbaz-command-line pre{flex:1;min-width:0;margin:0;overflow-x:auto;white-space:pre-wrap}.ragbaz-command-text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.875em;overflow-wrap:anywhere}.ragbaz-command-glyph{width:.875rem;height:.875rem;color:var(--ragbaz-muted)}.ragbaz-copy-control{display:inline-flex;align-items:center;gap:.35rem;min-width:0}.ragbaz-copy-button{display:inline-grid;place-items:center;flex-shrink:0;width:44px;height:44px;padding:0;border:1px solid var(--ragbaz-edge);border-radius:.4rem;background:var(--ragbaz-surface);color:var(--ragbaz-muted)}.ragbaz-copy-button:hover{color:var(--ragbaz-focus);border-color:var(--ragbaz-focus)}.ragbaz-copy-button:focus-visible{outline:3px solid var(--ragbaz-focus);outline-offset:2px}.ragbaz-copy-status{font-size:.75rem;color:var(--ragbaz-muted);overflow-wrap:anywhere}.ragbaz-appbar{--ragbaz-appbar-height: 68px;--ragbaz-appbar-panel-width: 20rem;--ragbaz-appbar-z: 40;position:sticky;top:0;z-index:var(--ragbaz-appbar-z);display:flex;align-items:center;gap:1rem;height:var(--ragbaz-appbar-height);min-height:62px;max-height:74px;padding-inline:clamp(.75rem,2.5vw,2rem);border-bottom:1px solid var(--ragbaz-edge);background:var(--ragbaz-surface);color:var(--ragbaz-ink);transition:transform .16s ease}.ragbaz-appbar--hidden{transform:translateY(-110%)}.ragbaz-appbar__hotzone{position:fixed;inset:0 0 auto;height:14px;z-index:calc(var(--ragbaz-appbar-z) + 1)}.ragbaz-appbar__brand{display:flex;align-items:center;gap:.6rem;min-width:0}.ragbaz-appbar__actions{display:flex;align-items:center;gap:.5rem;margin-inline-start:auto}.ragbaz-appbar__menu,.ragbaz-popover{position:relative}.ragbaz-appbar__button{display:inline-grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid var(--ragbaz-edge);border-radius:.5rem;background:var(--ragbaz-surface);color:var(--ragbaz-ink);cursor:pointer}.ragbaz-appbar__button:hover{border-color:var(--ragbaz-focus);color:var(--ragbaz-focus)}.ragbaz-appbar__button:focus-visible,.ragbaz-appbar__panel :focus-visible,.ragbaz-popover-panel :focus-visible{outline:3px solid var(--ragbaz-focus);outline-offset:2px}.ragbaz-appbar__button .ragbaz-icon{width:1.35rem;height:1.35rem}.ragbaz-appbar__panel,.ragbaz-popover-panel{position:absolute;top:calc(100% + .4rem);right:0;width:var(--ragbaz-popover-width, var(--ragbaz-appbar-panel-width, 20rem));max-width:calc(100vw - 1.5rem);max-height:calc(100dvh - var(--ragbaz-appbar-height, 68px) - 1rem);overflow:auto;padding:.75rem;border:1px solid var(--ragbaz-edge);border-radius:.75rem;background:var(--ragbaz-surface);color:var(--ragbaz-ink);box-shadow:0 12px 32px #10232f24}.ragbaz-popover-panel[data-align=start]{right:auto;left:0}.ragbaz-appbar__panel[hidden],.ragbaz-popover-panel[hidden]{display:none}.ragbaz-appbar__panel :is(button,a,select,input),.ragbaz-popover-panel :is(button,a,select,input){min-height:44px}.ragbaz-appbar__panel :is(button,a),.ragbaz-popover-panel :is(button,a){display:flex;align-items:center;gap:.5rem;width:100%;padding:.55rem .65rem;border:0;border-radius:.4rem;background:transparent;color:inherit;text-align:start;text-decoration:none}.ragbaz-appbar__panel :is(button,a):hover,.ragbaz-popover-panel :is(button,a):hover{background:var(--ragbaz-inset)}.ragbaz-appbar__panel ul,.ragbaz-popover-panel ul{list-style:none;margin:0;padding:0;display:grid;gap:.25rem}.ragbaz-appbar__avatar{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--ragbaz-inset);border:1px solid var(--ragbaz-edge);font:700 .75rem/1 system-ui,sans-serif;letter-spacing:.02em}.ragbaz-appbar__avatar .ragbaz-icon{width:1.1rem;height:1.1rem}.ragbaz-appbar__identity{display:grid;gap:.15rem;padding:.5rem .65rem .75rem;margin-bottom:.5rem;border-bottom:1px solid var(--ragbaz-edge)}.ragbaz-appbar__identity span,.ragbaz-appbar__identity small{color:var(--ragbaz-muted);font-size:.75rem;overflow-wrap:anywhere}@media(max-width:600px){.ragbaz-appbar{padding-inline:.75rem}.ragbaz-appbar__panel{width:min(20rem,calc(100vw - 1.5rem))}}@media(prefers-reduced-motion:reduce){.ragbaz-appbar{transition:none}}@media print{.ragbaz-appbar,.ragbaz-appbar__hotzone{display:none}}@media(forced-colors:active){.ragbaz-status-pill,.ragbaz-reference-link,.ragbaz-avatar,.ragbaz-terminal-command-inline,.ragbaz-terminal-command-block,.ragbaz-copy-button,.ragbaz-appbar,.ragbaz-appbar__button,.ragbaz-appbar__panel,.ragbaz-appbar__avatar{color:CanvasText;background:Canvas;border-color:CanvasText}.ragbaz-navigation-feedback{color:CanvasText;background:Canvas;border-color:Highlight}.ragbaz-copy-button:focus-visible{outline-color:Highlight}}@media(max-width:400px){.ragbaz-keyboard-legend dl{grid-template-columns:minmax(0,1fr);gap:.25rem}.ragbaz-keyboard-legend dd{margin-bottom:.75rem}}.ragbaz-tabs{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center}.ragbaz-tab{display:inline-flex;align-items:center;gap:.35rem;min-height:44px;padding:.5rem .75rem;border:1px solid var(--ragbaz-edge);border-radius:.5rem;background:var(--ragbaz-surface);color:var(--ragbaz-muted);font:inherit;cursor:pointer}.ragbaz-tab:hover{color:var(--ragbaz-focus);border-color:var(--ragbaz-focus)}.ragbaz-tab[aria-selected=true]{color:var(--ragbaz-active-ink);background:var(--ragbaz-active-bg);border-color:currentColor;font-weight:650}.ragbaz-tab:focus-visible{outline:3px solid var(--ragbaz-focus);outline-offset:2px}.ragbaz-state-notice{display:block;padding:.6rem .75rem;border-left:3px solid var(--ragbaz-neutral-ink);border-radius:0 .4rem .4rem 0;background:var(--ragbaz-neutral-bg);color:var(--ragbaz-neutral-ink);font:inherit;overflow-wrap:anywhere}.ragbaz-state-notice+.ragbaz-state-notice{margin-top:.5rem}.ragbaz-state-notice-title{display:block;font-weight:700}.ragbaz-state-notice--active{border-color:var(--ragbaz-active-ink);background:var(--ragbaz-active-bg);color:var(--ragbaz-active-ink)}.ragbaz-state-notice--warning{border-color:var(--ragbaz-warning-ink);background:var(--ragbaz-warning-bg);color:var(--ragbaz-warning-ink)}.ragbaz-state-notice--danger{border-color:var(--ragbaz-danger-ink);background:var(--ragbaz-danger-bg);color:var(--ragbaz-danger-ink)}.ragbaz-state-notice--success{border-color:var(--ragbaz-success-ink);background:var(--ragbaz-success-bg);color:var(--ragbaz-success-ink)}@media(forced-colors:active){.ragbaz-tab,.ragbaz-state-notice{color:CanvasText;background:Canvas;border-color:CanvasText}.ragbaz-tab[aria-selected=true]{border-color:Highlight}.ragbaz-tab:focus-visible{outline-color:Highlight}}", Qh = ":root{--bg: #f6f5f1;--surface: #ffffff;--ink: #1b1b1f;--muted: #5b5b66;--line: #dcdad2;--accent: #28634d;--priority-p0: #2f5d22;--priority-p1: #7a5600;--priority-p2: #1b3d55;--priority-p3: #5c5c5c;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg)}@media(prefers-color-scheme:dark){:root{--bg: #111114;--surface: #1b1b20;--ink: #ecebe6;--muted: #a3a3ad;--line: #2e2e36;--accent: #a6d9bb;--priority-p0: #8fbc6a;--priority-p1: #d9b44a;--priority-p2: #8fb8d4;--priority-p3: #a39a8b}}*{box-sizing:border-box}body{margin:0}a{color:var(--accent)}.dashboard-navigation{display:flex;flex-wrap:wrap;gap:1.25rem;padding:.75rem 0}.dash{max-width:1180px;margin:0 auto;padding:32px 24px 64px}.appbar-brand{display:flex;flex-direction:column;gap:2px;color:var(--ink);text-decoration:none;min-width:0}.appbar-brand strong{font-size:1.05rem;letter-spacing:-.02em;line-height:1.1;white-space:nowrap}.appbar-brand .eyebrow{font-size:10px}.ragbaz-appbar__panel .account{display:grid;gap:.45rem;align-items:stretch;font-size:.85rem}.ragbaz-appbar__panel .account .email{font-weight:650;overflow-wrap:anywhere}.ragbaz-appbar__panel .account :is(button,select){width:100%;border:1px solid var(--line);border-radius:.4rem;background:var(--surface);color:var(--ink);padding:.45rem .55rem;font:inherit}.ragbaz-appbar__panel .account .time-zone{display:grid;gap:.25rem}.ragbaz-appbar__panel .account .status{font-size:.78rem;color:var(--muted)}.ragbaz-appbar__panel mcp-access,.ragbaz-appbar__panel [data-mcp]{display:block}.eyebrow{margin:0;font:600 12px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.12em;color:var(--muted)}h1{margin:4px 0 8px;font-size:40px;line-height:1.1}.lede{margin:0 0 40px;max-width:60ch;color:var(--muted);line-height:1.5}h2{font-size:18px;margin:0 0 16px}.cards{list-style:none;margin:0;padding:0;display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px}.card h3{margin:0 0 8px;font-size:18px}.card p{margin:0 0 12px;color:var(--muted);line-height:1.5}.dash-header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:32px}.muted{color:var(--muted)}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}.hint{color:var(--muted);font-size:14px;margin:8px 0 0}.frog-filters{display:flex;align-items:end;flex-wrap:wrap;gap:12px;margin:12px 0}.frog-filters>label,.frog-filters>div{flex:1 1 180px;min-width:0}.frog-filters select{margin-top:6px}.frog-filters .frog-completed{display:flex;align-items:center;gap:8px;padding-bottom:10px}.frog-completed input{width:auto}.frog-lanes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:16px}.frog-lane{min-width:0;border:1px solid var(--line);border-radius:8px;padding:12px}.frog-lane h5{margin:0 0 12px;font-size:14px}.frog-task{border-top:1px solid var(--line);padding:12px 0;overflow-wrap:anywhere}.frog-task summary{cursor:pointer;line-height:1.6}.frog-task p{font-size:13px;line-height:1.5}@media(max-width:1000px){.frog-lanes{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.frog-lanes{grid-template-columns:minmax(0,1fr)}}.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px;margin:0 0 24px}.panel h2,.panel h3{margin-top:0}label{display:block;font-size:14px;font-weight:600;margin:12px 0 6px}input,select,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 11px;width:100%}input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}button{font:inherit;font-size:15px;cursor:pointer;border-radius:8px;padding:9px 14px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}button.primary{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:600}button.link{border:0;background:none;color:var(--accent);padding:8px 0}button:disabled{opacity:.6;cursor:default}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row input{flex:1 1 200px;width:auto}.row select{width:auto}.signin{max-width:460px}.signin form button.primary{margin-top:12px;width:100%}.status{font-size:14px;margin:8px 0 0;min-height:1em}.status.error{color:#c0392b}.status.sent{color:#2e7d32}@media(prefers-color-scheme:dark){.status.error{color:#ff8a80}.status.sent{color:#9ccc65}}.account{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:15px}.account .email{font-weight:600;word-break:break-all}.account .time-zone{display:inline-flex;gap:6px;align-items:center}.account .time-zone select{max-width:14rem;font:inherit}.card-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.badge{font-size:12px;font-weight:600;letter-spacing:.04em;padding:2px 8px;border-radius:999px;background:var(--accent);color:var(--bg)}.instances{list-style:none;padding:0;margin:0 0 12px;display:grid;gap:8px}button.instance{width:100%;text-align:left;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.requests .done{color:var(--muted);font-size:14px;margin:0 0 8px}.request-form textarea{margin-bottom:8px}.add-instance{margin-top:8px}.instance-view .back{margin-bottom:8px}.instance-head h2{margin:4px 0;font-size:32px}.instance-head .mono{margin:0 0 12px}.members{width:100%;border-collapse:collapse;margin-bottom:8px}.members td{padding:8px 0;border-bottom:1px solid var(--line);vertical-align:top;word-break:break-all}.members td:last-child{text-align:right}.role{display:inline-flex;align-items:center;gap:2px;margin:0 0 4px 6px;padding:2px 4px 2px 8px;border:1px solid var(--line);border-radius:999px;font-size:13px}.role .x{border:0;background:none;padding:0 4px;font-size:15px;line-height:1;color:var(--muted)}.activity{list-style:none;padding:0;margin:0}.activity li{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}.activity time{color:var(--muted);white-space:nowrap}.tabs{display:flex;gap:4px;flex-wrap:wrap;margin:4px 0 12px}.tab{padding:6px 12px;font-size:14px}.tab.active{border-color:var(--accent);color:var(--accent);font-weight:600}.facts{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:0}.facts dt{color:var(--muted)}.facts dd{margin:0}.live-list,.requests-list{list-style:none;padding:0;margin:0}.live-list li{display:flex;flex-direction:column;gap:2px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}.requests-list .request{padding:12px 0;border-bottom:1px solid var(--line)}.requests-list .request.handled{opacity:.7}.quote{margin:6px 0;padding-left:10px;border-left:3px solid var(--line);color:var(--muted);white-space:pre-wrap}.requests-list .row{margin-top:8px}body{line-height:1.55}.form-fields{border:0;margin:0;padding:0;min-width:0}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}button,input,select{min-height:44px}a:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:4px}.skip-link{position:absolute;top:-100px;left:24px;z-index:5;background:var(--surface);padding:12px}.skip-link:focus{top:8px}.dash-header{padding-bottom:24px;border-bottom:1px solid var(--line);align-items:center}.dash-header h1{font-size:28px;letter-spacing:-.04em}.dash-header .eyebrow span{font-size:22px;color:var(--accent);vertical-align:middle}.overview-intro{margin:40px 0 32px;max-width:680px}.overview-intro h2{font-size:clamp(26px,4vw,40px);line-height:1.15;letter-spacing:-.035em;margin:12px 0}.cards{margin-bottom:32px;align-items:start}.card{border-top:3px solid var(--accent);padding:24px}.instance-head{margin:16px 0 28px;max-width:850px}.instance-head h2{font-size:42px;letter-spacing:-.04em}.workspace{padding:28px}.workspace>.card-head{align-items:flex-start;gap:20px}.workspace h3{font-size:23px;letter-spacing:-.025em;margin:8px 0 24px}.workspace .tabs{gap:20px;border-bottom:1px solid var(--line);margin-bottom:24px;flex-wrap:nowrap}.workspace .tab{border:0;border-radius:0;border-bottom:3px solid transparent;background:transparent;padding:10px 4px}.workspace .tab.active{border-bottom-color:var(--accent)}.work-toolbar{display:grid;grid-template-columns:minmax(0,1fr) 180px;gap:16px}.work-toolbar label{margin-top:0}.empty-state{padding:40px 20px;background:var(--bg);border:1px dashed var(--line);border-radius:8px;color:var(--muted);text-align:center}.change-sets{list-style:none;padding:0;margin:20px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.change-card,.suite-card{border:1px solid var(--line);border-radius:8px;padding:20px;min-width:0;overflow-wrap:anywhere}.change-card h4{font-size:18px;margin:16px 0}.change-card .mono{color:var(--muted)}.state-label{display:inline-block;border:1px solid var(--line);border-radius:5px;padding:3px 8px;font-size:12px;color:var(--muted)}.change-facts{display:flex;gap:28px;flex-wrap:wrap;margin:0;font-size:14px}.change-facts dt{color:var(--muted);font-size:12px}.change-facts dd{margin:3px 0 0}.attention-reason{margin:18px 0 0;border-top:1px solid var(--line);padding-top:12px;font-size:13px}.stale-notice{border-left:3px solid #a87925;padding:12px 16px;background:var(--bg);font-size:14px}.observation{margin-top:20px}.agenda-entry{border:1px solid var(--line);padding:16px;margin:16px 0;border-radius:8px;display:flex;justify-content:space-between;gap:16px;align-items:center}.agenda-entry h4{margin:0}.agenda-overview{padding:0;list-style:none}.agenda-overview>li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) minmax(0,1.5fr);gap:16px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.daily-agenda{overflow-wrap:anywhere}.agenda-reading{display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,.4fr);gap:28px}.agenda-roadmap>h4{font-size:21px}.agenda-task,.agenda-concept{padding:12px 0;border-bottom:1px solid var(--line)}.agenda-task summary,.agenda-concept summary{cursor:pointer}.agenda-priority{font-weight:600}.agenda-priority.p0{color:var(--priority-p0)}.agenda-priority.p1{color:var(--priority-p1)}.agenda-priority.p2{color:var(--priority-p2)}.agenda-priority.p3{color:var(--priority-p3)}.agenda-task summary:focus-visible,.agenda-concept summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.agenda-task h5,.agenda-reading h5{margin:16px 0 8px;font-size:14px}.agenda-scope{white-space:pre-wrap}.agenda-concept{font-size:14px}.agenda-concept summary{position:relative;color:var(--accent);text-decoration:underline dotted}.agenda-tooltip{position:absolute;bottom:calc(100% + 8px);right:0;max-width:80vw;width:260px;background:var(--ink);color:var(--surface);padding:12px;border-radius:6px;opacity:0;visibility:hidden;pointer-events:none;z-index:2;transition:opacity .18s,visibility .18s}.agenda-concept summary:hover .agenda-tooltip,.agenda-concept summary:focus-visible .agenda-tooltip{opacity:1;visibility:visible}@media(max-width:700px){.agenda-entry{align-items:flex-start;flex-direction:column}.agenda-overview>li,.agenda-reading{grid-template-columns:minmax(0,1fr);gap:8px}.agenda-tooltip{left:0;right:auto}}@media(prefers-reduced-motion:reduce){.agenda-tooltip{transition:none}}.suite-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:20px 0}.suite-card h4{margin:0;font-size:17px}.suite-card p{font-size:14px;color:var(--muted);margin:8px 0 16px}.live-list li{padding:18px 0;gap:8px}@media(max-width:600px){.dash{padding:20px 16px 40px}.workspace,.panel,.card{padding:18px}.workspace h3{font-size:20px}.change-sets,.suite-grid{grid-template-columns:1fr}.work-toolbar{grid-template-columns:1fr;gap:8px}.facts{grid-template-columns:1fr;gap:4px}.facts dd{margin-bottom:12px}.workspace>.card-head{flex-wrap:wrap;gap:0}.workspace .tabs{margin-top:16px;flex-wrap:wrap;gap:12px}.role .x{min-width:44px}.mono{overflow-wrap:anywhere}}.credential{border-left:3px solid var(--accent);padding:12px 16px;background:var(--bg);margin-top:12px}.credential textarea{width:100%;box-sizing:border-box;resize:vertical}.holds .hold{display:block;padding:12px 0;border-bottom:1px solid var(--line)}.hold .card-head{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline}.hold-arguments{list-style:none;margin:6px 0;padding:6px 10px;border-left:3px solid var(--line);font-size:13px;overflow-wrap:anywhere}.risk-high,.risk-critical{color:#b3261e;border-color:currentColor}.decision-actions{margin-top:8px}.decision-form{display:flex;flex-direction:column;gap:8px;margin-top:8px;max-width:40rem}.decision-form label{display:flex;flex-direction:column;gap:4px;font-size:14px}.decision-form textarea{font:inherit}button.danger{background:#b3261e;border-color:#b3261e;color:#fff}.decision-applied{color:#2e7d32}.decision-failed,.decision-expired{color:#b3261e}.review-control{margin-top:8px}.decisions-log{margin-top:16px}.decisions-log summary{cursor:pointer;font-weight:600}.hypo{display:grid;gap:1.5rem}.hypo-header{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:1rem}.hypo-header h1{margin:0;font-size:32px}.hypo-sub{color:var(--muted);margin:.25rem 0 0}.hypo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1rem}.hypo-card{border:1px solid var(--line);border-radius:.5rem;padding:1rem;display:grid;gap:.5rem;background:var(--surface)}.hypo-card-head{display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap}.hypo-card-title{font-weight:600}.hypo-card-meta{color:var(--muted);font-size:.875rem;display:flex;flex-wrap:wrap;gap:.75rem}.hypo-card-actions{display:flex;gap:.75rem;flex-wrap:wrap}.hypo-card-actions a,.hypo-card-actions button{font-size:.875rem}.hypo-detail{border:1px solid var(--line);border-radius:.5rem;background:var(--surface);overflow:hidden}.hypo-detail-head{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:.75rem;padding:.75rem 1rem;border-bottom:1px solid var(--line);background:linear-gradient(to bottom,rgba(0,0,0,.01),transparent)}.hypo-detail-head h3{margin:0}.hypo-detail-meta{display:flex;flex-wrap:wrap;gap:.75rem;color:var(--muted);font-size:.875rem}.hypo-tabs{display:flex;gap:.75rem;flex-wrap:wrap;padding:.5rem 1rem 0}.hypo-tab{border:none;background:transparent;padding:.25rem 0;border-bottom:2px solid transparent;font:inherit;cursor:pointer}.hypo-tab[aria-selected=true]{border-color:var(--accent);font-weight:600}.hypo-body{padding:1rem 1.25rem 1.5rem;max-width:80ch}.hypo-body.tufte{font-family:et-book,Palatino,Palatino Linotype,Book Antiqua,Georgia,serif;line-height:1.8}.hypo-body.tufte h1,.hypo-body.tufte h2,.hypo-body.tufte h3{font-weight:400;font-style:italic}.hypo-body.tufte pre{background:var(--bg);padding:.75rem 1rem;overflow-x:auto;border-radius:.25rem}.hypo-body.tufte code{font-family:Iosevka,JetBrains Mono,monospace;font-size:.9em}.hypo-body.tufte table{width:100%;border-collapse:collapse}.hypo-body.tufte th,.hypo-body.tufte td{border:1px solid var(--line);padding:.4rem .6rem}.hypo-json{overflow:auto;white-space:pre}.hypo .syntax-key{color:var(--accent);font-weight:600}.hypo .syntax-string{color:var(--ink)}.hypo .syntax-literal{color:var(--muted);font-style:italic}.hypo-mvh{display:grid;gap:1rem}.hypo-mvh-section h4{margin:.25rem 0 .5rem}.hypo-mvh-section ul{margin:0;padding-left:1.25rem;display:grid;gap:.25rem}.hypo-mvh-section pre{background:var(--bg);padding:.75rem 1rem;overflow-x:auto;border-radius:.25rem}.hypo-empty{color:var(--muted)}@media(max-width:700px){.hypo-body{padding:.75rem}}.update-help{margin-top:.5rem}.update-help summary{cursor:pointer;font-size:.875rem}.update-help p{margin:.5rem 0 0}.time-details{margin-top:.5rem}.time-details summary{cursor:pointer;font-size:.875rem}.time-details p{margin:.5rem 0 0}.frog-activity{margin-top:.75rem}.frog-activity summary{cursor:pointer;font-size:.875rem}.frog-activity-log{width:100%;border-collapse:collapse;font-size:12px;margin-top:.5rem}.frog-activity-log th,.frog-activity-log td{padding:.25rem .4rem;text-align:left;border-bottom:1px solid var(--line)}.frog-activity-log th{color:var(--muted);font-weight:600}.frog-activity-log td button{padding:0;font-size:inherit}.workspace-actions,.keyboard-strip{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem}.keyboard-strip{justify-content:space-between;margin:.35rem 0 .5rem;font-size:.75rem;color:var(--muted)}.keyboard-strip button{display:inline-flex;align-items:center;gap:.35rem;min-height:44px}.ragbaz-appbar__panel .workspace-settings{display:grid;gap:.8rem}.settings-note{margin:0;font-size:.78rem;color:var(--muted)}.settings-field{display:grid;gap:.35rem;font-size:.85rem}.settings-field select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:.4rem;background:var(--surface);color:var(--ink);font:inherit;padding:.4rem}.settings-toggles{display:grid;gap:.6rem}.settings-toggle{display:flex;gap:.55rem;align-items:start;font-size:.82rem}.settings-toggle input{margin-top:.2rem}.settings-toggle span{display:grid;gap:.2rem}.settings-toggle small{color:var(--muted);line-height:1.35}.frog-nav{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;margin:.65rem 0;padding:.4rem .55rem;border:1px solid var(--line);border-radius:.5rem;transition:opacity .16s ease,transform .16s ease}.frog-nav strong{font-size:.8rem;color:var(--muted)}.frog-nav button{min-height:44px}.frog-nav-settings{margin-inline-start:auto;display:inline-flex;align-items:center;gap:.35rem}.frog-nav--hidden{opacity:0;transform:translateY(-120%);pointer-events:none}.frog-settings{max-width:min(30rem,92vw);border:1px solid var(--line);border-radius:.6rem;padding:1rem;color:var(--ink);background:var(--surface)}.frog-settings h5{margin:0 0 .6rem}.frog-settings label{display:flex;gap:.5rem;align-items:center;font-size:.85rem}.frog-settings button{min-height:44px;margin-top:.75rem}.frog-inspector,.change-inspector{border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:.5rem;padding:.85rem 1rem;margin:.75rem 0;background:var(--surface);overflow-wrap:anywhere}.frog-inspector h5,.change-inspector h4{margin:0}.frog-inspector .card-head,.change-inspector .card-head{gap:.75rem}.frog-card-pills{display:flex;flex-wrap:wrap;gap:.3rem;margin:.4rem 0}.frog-task-head,.change-card-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.35rem;margin:.4rem 0}.frog-inspect,.change-inspect{display:inline-flex;align-items:center;gap:.3rem;min-height:44px}.frog-inspect .ragbaz-icon,.change-inspect .ragbaz-icon,.keyboard-strip .ragbaz-icon{width:1rem;height:1rem}.change-card-actions .review-control{margin-top:0}[data-nav-record]:focus-visible{outline:3px solid var(--accent);outline-offset:2px}details>summary{min-height:32px}@media(forced-colors:active){.frog-nav,.frog-inspector,.change-inspector,.frog-settings{color:CanvasText;background:Canvas;border-color:CanvasText}[data-nav-record]:focus-visible{outline-color:Highlight}}@media(prefers-reduced-motion:reduce){.frog-nav{transition:none}}@media print{.frog-nav,.keyboard-strip,.workspace-actions,.frog-inspect,.change-inspect{display:none}}.page{display:grid;gap:24px}.page>.panel{margin:0}.page-head h1{font-size:32px}.page-head p{max-width:70ch;line-height:1.5;margin:0}.page-index{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:12px;font-size:14px}.section-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:12px}.section-head h2{margin:0}a.button{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);text-decoration:none;white-space:nowrap}.chip{display:inline-block;font-size:12px;font-weight:600;padding:2px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}.chip-ok{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,transparent);background:color-mix(in srgb,var(--accent) 10%,transparent)}.chip-warn{color:#8a5a00;border-color:#d9b44a;background:color-mix(in srgb,#d9b44a 16%,transparent)}@media(prefers-color-scheme:dark){.chip-warn{color:#e6c46a}}.key-card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px;scroll-margin-top:88px}.key-card-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.key-card-head h2{margin:0;font-size:20px}.key-summary{color:var(--muted);line-height:1.5;margin:8px 0 16px;max-width:75ch}.key-card>*+*{margin-top:12px}.key-card .row label.grow{flex:1 1 280px;display:grid;gap:4px}.key-card input[readonly]{width:100%;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}.key-facts{border-collapse:collapse;width:100%;font-size:15px}.key-facts th{text-align:left;font-weight:600;padding:6px 16px 6px 0;vertical-align:top;white-space:nowrap;width:1%}.key-facts td{padding:6px 0;line-height:1.5}.key-list{list-style:none;margin:0;padding:0}.key-list>li{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}.key-list>li>div{flex:1 1 260px;line-height:1.5}.scopes{border:1px solid var(--line);border-radius:8px;padding:8px 14px 12px}.scopes legend{font-weight:600;padding:0 4px}.scopes label{display:flex;gap:8px;align-items:center;margin-top:4px}.scopes input,.key-card label>input[type=checkbox]{min-height:auto;width:auto}.once{border:2px solid var(--accent);border-radius:8px;padding:4px 14px}.once pre{overflow-x:auto}details.how>summary{cursor:pointer;color:var(--accent)}details.how ol{line-height:1.6}details.how label{display:block;margin:8px 0}.needs-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}.needs-list>li{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:8px;padding:12px 16px}.needs-list>li p{margin:4px 0 0}.needs-list>li.needs-urgent{border-left-color:#b3261e}.needs-list>li.needs-warn{border-left-color:#d9b44a}.needs-list>li.needs-info{border-left-color:var(--accent)}.all-clear{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:0}.instance-strip{list-style:none;margin:0;padding:0;display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}.instance-tile{display:grid;gap:6px;justify-items:start;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;color:var(--ink);text-decoration:none}.instance-tile:hover,.instance-tile:focus-visible{border-color:var(--accent)}.ragbaz-appbar__panel .account-links{list-style:none;margin:0;padding:0;display:grid;gap:.35rem}.ragbaz-appbar__panel .account-links a{display:block;padding:.5rem .55rem;border:1px solid var(--line);border-radius:.4rem;text-decoration:none;color:var(--ink)}.ragbaz-appbar__panel .account-links a[aria-current=page]{border-color:var(--accent);color:var(--accent)}a.button.primary{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:600}.instance-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}.instance-about{margin-top:12px}.instance-about p{margin:8px 0}.instance-sections{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line);margin:0 0 20px}.instance-sections a{padding:10px 14px;text-decoration:none;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px}.instance-sections a[aria-current=page]{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}.section-lede{margin:0 0 16px;max-width:75ch}", Xh = ["blocked", "failed", "denied", "not_ready", "changes_requested"], Zh = ["stale", "unavailable", "degraded", "pending", "waiting", "expired", "unreviewed", "review_required"], Vh = ["passed", "ready", "merged", "done", "released", "approved", "applied"], Lh = ["running", "starting", "active", "in-progress", "in_progress", "review", "evidence", "queued", "sent"];
+const Gh = ":root{--ragbaz-ink: var(--ink, #172b31);--ragbaz-muted: var(--muted, #53656d);--ragbaz-surface: var(--surface, #fff);--ragbaz-inset: var(--bg, #f1f4f5);--ragbaz-edge: var(--line, #bac6cc);--ragbaz-focus: var(--accent, #174f98);--ragbaz-neutral-ink: #52616c;--ragbaz-neutral-bg: #f1f4f5;--ragbaz-active-ink: #174f98;--ragbaz-active-bg: #eaf3ff;--ragbaz-warning-ink: #785100;--ragbaz-warning-bg: #fff6d7;--ragbaz-danger-ink: #8f2544;--ragbaz-danger-bg: #fff0f3;--ragbaz-success-ink: #245b32;--ragbaz-success-bg: #eef9ef;--ragbaz-merged-ink: #67369d;--ragbaz-merged-bg: #f5eefa}@media(prefers-color-scheme:dark){:root{--ragbaz-neutral-ink: #d0dae0;--ragbaz-neutral-bg: #27323a;--ragbaz-active-ink: #b4d3ff;--ragbaz-active-bg: #1c3354;--ragbaz-warning-ink: #ffe29b;--ragbaz-warning-bg: #483911;--ragbaz-danger-ink: #ffb8c8;--ragbaz-danger-bg: #4e2130;--ragbaz-success-ink: #b3e6bc;--ragbaz-success-bg: #203c29;--ragbaz-merged-ink: #ddc4ff;--ragbaz-merged-bg: #39254f}}.ragbaz-icon{width:1.125rem;height:1.125rem;flex-shrink:0;vertical-align:middle}.ragbaz-status-pill{display:inline-flex;align-items:center;gap:.3rem;width:fit-content;max-width:100%;padding:.15rem .5rem;border:1px solid currentColor;border-radius:999px;font:650 .8125rem/1.5 system-ui,sans-serif;vertical-align:middle;overflow-wrap:anywhere;color:var(--ragbaz-neutral-ink);background:var(--ragbaz-neutral-bg)}.ragbaz-status-pill .ragbaz-icon{width:.875rem;height:.875rem}.ragbaz-status-pill[data-tone=active]{color:var(--ragbaz-active-ink);background:var(--ragbaz-active-bg)}.ragbaz-status-pill[data-tone=warning]{color:var(--ragbaz-warning-ink);background:var(--ragbaz-warning-bg)}.ragbaz-status-pill[data-tone=danger],.ragbaz-status-pill[data-tone=closed]{color:var(--ragbaz-danger-ink);background:var(--ragbaz-danger-bg)}.ragbaz-status-pill[data-tone=success]{color:var(--ragbaz-success-ink);background:var(--ragbaz-success-bg)}.ragbaz-status-pill[data-tone=merged]{color:var(--ragbaz-merged-ink);background:var(--ragbaz-merged-bg)}.ragbaz-action-unavailable{color:var(--ragbaz-muted);font-size:.875rem}.ragbaz-reference-links{margin-top:.625rem;border-top:1px dashed var(--ragbaz-edge);padding-top:.5rem}.ragbaz-reference-links ul{list-style:none;padding:0;margin:0;display:grid;gap:.375rem}.ragbaz-reference-link{display:flex;align-items:center;gap:.625rem;width:100%;min-height:44px;padding:.5625rem .6875rem;border:1px solid var(--ragbaz-edge);border-radius:.5rem;text-decoration:none;background:var(--ragbaz-surface);color:var(--ragbaz-focus);overflow-wrap:anywhere}.ragbaz-reference-link:hover{background:var(--ragbaz-inset);border-color:var(--ragbaz-focus)}.ragbaz-reference-link>.ragbaz-icon:last-child{margin-left:auto;width:.875rem;height:.875rem}.ragbaz-reference-copy{display:grid;gap:.2rem;min-width:0}.ragbaz-reference-kind{font-size:.75rem;color:var(--ragbaz-muted)}.ragbaz-reference-title{color:var(--ragbaz-ink);font-size:.875rem;font-weight:650}.ragbaz-reference-state{display:flex;flex-wrap:wrap;align-items:center;gap:.375rem;margin:.3125rem 0 .625rem;color:var(--ragbaz-muted);font-size:.75rem}.ragbaz-actor{display:inline-flex;flex-wrap:wrap;align-items:center;gap:.5rem;overflow-wrap:anywhere}.ragbaz-avatar{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;width:1.875rem;height:1.875rem;border-radius:50%;border:1px solid var(--ragbaz-edge);background:var(--ragbaz-inset);color:var(--ragbaz-ink)}.ragbaz-actor-kind{padding:.125rem .375rem;border:1px solid var(--ragbaz-edge);border-radius:.25rem;font-size:.75rem;text-transform:uppercase;color:var(--ragbaz-muted)}.ragbaz-inspector{width:min(760px,92vw);max-height:88dvh;overflow:auto;border:1px solid var(--ragbaz-edge);border-radius:1rem;padding:1.5rem;color:var(--ragbaz-ink);background:var(--ragbaz-surface)}.ragbaz-inspector::backdrop{background:#10232f99}.ragbaz-inspector-header{display:flex;flex-wrap:wrap;gap:1rem;align-items:start;justify-content:space-between;margin-bottom:1.25rem}.ragbaz-inspector-header h2{font-size:1.375rem;margin:0}.ragbaz-inspector-header button{min-height:44px}.ragbaz-inspector :focus-visible,.ragbaz-reference-link:focus-visible{outline:3px solid var(--ragbaz-focus);outline-offset:3px}.ragbaz-keyboard-legend dl{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:.75rem 1rem;font-size:.875rem}.ragbaz-keyboard-legend dd{margin:0}.ragbaz-keyboard-legend kbd{display:inline-block;margin:.125rem .25rem .125rem 0;padding:.125rem .375rem;border:1px solid var(--ragbaz-edge);border-bottom-width:2px;border-radius:.25rem;font-size:.8125rem}.ragbaz-evidence-summary{display:inline-flex;flex-wrap:wrap;align-items:center;gap:.5rem}.ragbaz-evidence-summary meter{width:5rem;max-width:100%}.ragbaz-navigation-feedback{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem;padding:.5rem .75rem;border:2px solid var(--ragbaz-warning-ink);background:var(--ragbaz-warning-bg);color:var(--ragbaz-warning-ink)}.ragbaz-terminal-command{max-width:100%;color:var(--ragbaz-ink)}.ragbaz-terminal-command-inline{display:inline-flex;align-items:center;gap:.35rem;padding:.1rem .25rem;border:1px solid var(--ragbaz-edge);border-radius:.5rem;background:var(--ragbaz-inset);vertical-align:middle}.ragbaz-terminal-command-block{display:grid;gap:.35rem;padding:.5rem;border:1px solid var(--ragbaz-edge);border-radius:.5rem;background:var(--ragbaz-inset)}.ragbaz-command-description{margin:0;font-size:.875rem;color:var(--ragbaz-muted)}.ragbaz-command-line{display:flex;align-items:center;gap:.5rem;min-width:0}.ragbaz-command-line pre{flex:1;min-width:0;margin:0;overflow-x:auto;white-space:pre-wrap}.ragbaz-command-text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.875em;overflow-wrap:anywhere}.ragbaz-command-glyph{width:.875rem;height:.875rem;color:var(--ragbaz-muted)}.ragbaz-copy-control{display:inline-flex;align-items:center;gap:.35rem;min-width:0}.ragbaz-copy-button{display:inline-grid;place-items:center;flex-shrink:0;width:44px;height:44px;padding:0;border:1px solid var(--ragbaz-edge);border-radius:.4rem;background:var(--ragbaz-surface);color:var(--ragbaz-muted)}.ragbaz-copy-button:hover{color:var(--ragbaz-focus);border-color:var(--ragbaz-focus)}.ragbaz-copy-button:focus-visible{outline:3px solid var(--ragbaz-focus);outline-offset:2px}.ragbaz-copy-status{font-size:.75rem;color:var(--ragbaz-muted);overflow-wrap:anywhere}.ragbaz-appbar{--ragbaz-appbar-height: 68px;--ragbaz-appbar-panel-width: 20rem;--ragbaz-appbar-z: 40;position:sticky;top:0;z-index:var(--ragbaz-appbar-z);display:flex;align-items:center;gap:1rem;height:var(--ragbaz-appbar-height);min-height:62px;max-height:74px;padding-inline:clamp(.75rem,2.5vw,2rem);border-bottom:1px solid var(--ragbaz-edge);background:var(--ragbaz-surface);color:var(--ragbaz-ink);transition:transform .16s ease}.ragbaz-appbar--hidden{transform:translateY(-110%)}.ragbaz-appbar__hotzone{position:fixed;inset:0 0 auto;height:14px;z-index:calc(var(--ragbaz-appbar-z) + 1)}.ragbaz-appbar__brand{display:flex;align-items:center;gap:.6rem;min-width:0}.ragbaz-appbar__actions{display:flex;align-items:center;gap:.5rem;margin-inline-start:auto}.ragbaz-appbar__menu,.ragbaz-popover{position:relative}.ragbaz-appbar__button{display:inline-grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid var(--ragbaz-edge);border-radius:.5rem;background:var(--ragbaz-surface);color:var(--ragbaz-ink);cursor:pointer}.ragbaz-appbar__button:hover{border-color:var(--ragbaz-focus);color:var(--ragbaz-focus)}.ragbaz-appbar__button:focus-visible,.ragbaz-appbar__panel :focus-visible,.ragbaz-popover-panel :focus-visible{outline:3px solid var(--ragbaz-focus);outline-offset:2px}.ragbaz-appbar__button .ragbaz-icon{width:1.35rem;height:1.35rem}.ragbaz-appbar__panel,.ragbaz-popover-panel{position:absolute;top:calc(100% + .4rem);right:0;width:var(--ragbaz-popover-width, var(--ragbaz-appbar-panel-width, 20rem));max-width:calc(100vw - 1.5rem);max-height:calc(100dvh - var(--ragbaz-appbar-height, 68px) - 1rem);overflow:auto;padding:.75rem;border:1px solid var(--ragbaz-edge);border-radius:.75rem;background:var(--ragbaz-surface);color:var(--ragbaz-ink);box-shadow:0 12px 32px #10232f24}.ragbaz-popover-panel[data-align=start]{right:auto;left:0}.ragbaz-appbar__panel[hidden],.ragbaz-popover-panel[hidden]{display:none}.ragbaz-appbar__panel :is(button,a,select,input),.ragbaz-popover-panel :is(button,a,select,input){min-height:44px}.ragbaz-appbar__panel :is(button,a),.ragbaz-popover-panel :is(button,a){display:flex;align-items:center;gap:.5rem;width:100%;padding:.55rem .65rem;border:0;border-radius:.4rem;background:transparent;color:inherit;text-align:start;text-decoration:none}.ragbaz-appbar__panel :is(button,a):hover,.ragbaz-popover-panel :is(button,a):hover{background:var(--ragbaz-inset)}.ragbaz-appbar__panel ul,.ragbaz-popover-panel ul{list-style:none;margin:0;padding:0;display:grid;gap:.25rem}.ragbaz-appbar__avatar{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--ragbaz-inset);border:1px solid var(--ragbaz-edge);font:700 .75rem/1 system-ui,sans-serif;letter-spacing:.02em}.ragbaz-appbar__avatar .ragbaz-icon{width:1.1rem;height:1.1rem}.ragbaz-appbar__identity{display:grid;gap:.15rem;padding:.5rem .65rem .75rem;margin-bottom:.5rem;border-bottom:1px solid var(--ragbaz-edge)}.ragbaz-appbar__identity span,.ragbaz-appbar__identity small{color:var(--ragbaz-muted);font-size:.75rem;overflow-wrap:anywhere}@media(max-width:600px){.ragbaz-appbar{padding-inline:.75rem}.ragbaz-appbar__panel{width:min(20rem,calc(100vw - 1.5rem))}}@media(prefers-reduced-motion:reduce){.ragbaz-appbar{transition:none}}@media print{.ragbaz-appbar,.ragbaz-appbar__hotzone{display:none}}@media(forced-colors:active){.ragbaz-status-pill,.ragbaz-reference-link,.ragbaz-avatar,.ragbaz-terminal-command-inline,.ragbaz-terminal-command-block,.ragbaz-copy-button,.ragbaz-appbar,.ragbaz-appbar__button,.ragbaz-appbar__panel,.ragbaz-appbar__avatar{color:CanvasText;background:Canvas;border-color:CanvasText}.ragbaz-navigation-feedback{color:CanvasText;background:Canvas;border-color:Highlight}.ragbaz-copy-button:focus-visible{outline-color:Highlight}}@media(max-width:400px){.ragbaz-keyboard-legend dl{grid-template-columns:minmax(0,1fr);gap:.25rem}.ragbaz-keyboard-legend dd{margin-bottom:.75rem}}.ragbaz-tabs{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center}.ragbaz-tab{display:inline-flex;align-items:center;gap:.35rem;min-height:44px;padding:.5rem .75rem;border:1px solid var(--ragbaz-edge);border-radius:.5rem;background:var(--ragbaz-surface);color:var(--ragbaz-muted);font:inherit;cursor:pointer}.ragbaz-tab:hover{color:var(--ragbaz-focus);border-color:var(--ragbaz-focus)}.ragbaz-tab[aria-selected=true]{color:var(--ragbaz-active-ink);background:var(--ragbaz-active-bg);border-color:currentColor;font-weight:650}.ragbaz-tab:focus-visible{outline:3px solid var(--ragbaz-focus);outline-offset:2px}.ragbaz-state-notice{display:block;padding:.6rem .75rem;border-left:3px solid var(--ragbaz-neutral-ink);border-radius:0 .4rem .4rem 0;background:var(--ragbaz-neutral-bg);color:var(--ragbaz-neutral-ink);font:inherit;overflow-wrap:anywhere}.ragbaz-state-notice+.ragbaz-state-notice{margin-top:.5rem}.ragbaz-state-notice-title{display:block;font-weight:700}.ragbaz-state-notice--active{border-color:var(--ragbaz-active-ink);background:var(--ragbaz-active-bg);color:var(--ragbaz-active-ink)}.ragbaz-state-notice--warning{border-color:var(--ragbaz-warning-ink);background:var(--ragbaz-warning-bg);color:var(--ragbaz-warning-ink)}.ragbaz-state-notice--danger{border-color:var(--ragbaz-danger-ink);background:var(--ragbaz-danger-bg);color:var(--ragbaz-danger-ink)}.ragbaz-state-notice--success{border-color:var(--ragbaz-success-ink);background:var(--ragbaz-success-bg);color:var(--ragbaz-success-ink)}@media(forced-colors:active){.ragbaz-tab,.ragbaz-state-notice{color:CanvasText;background:Canvas;border-color:CanvasText}.ragbaz-tab[aria-selected=true]{border-color:Highlight}.ragbaz-tab:focus-visible{outline-color:Highlight}}", Qh = ":root{--bg: #f6f5f1;--surface: #ffffff;--ink: #1b1b1f;--muted: #5b5b66;--line: #dcdad2;--accent: #28634d;--priority-p0: #2f5d22;--priority-p1: #7a5600;--priority-p2: #1b3d55;--priority-p3: #5c5c5c;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg)}@media(prefers-color-scheme:dark){:root{--bg: #111114;--surface: #1b1b20;--ink: #ecebe6;--muted: #a3a3ad;--line: #2e2e36;--accent: #a6d9bb;--priority-p0: #8fbc6a;--priority-p1: #d9b44a;--priority-p2: #8fb8d4;--priority-p3: #a39a8b}}*{box-sizing:border-box}body{margin:0}a{color:var(--accent)}.dashboard-navigation{display:flex;flex-wrap:wrap;gap:1.25rem;padding:.75rem 0}.dash{max-width:1180px;margin:0 auto;padding:32px 24px 64px}.appbar-brand{display:flex;flex-direction:column;gap:2px;color:var(--ink);text-decoration:none;min-width:0}.appbar-brand strong{font-size:1.05rem;letter-spacing:-.02em;line-height:1.1;white-space:nowrap}.appbar-brand .eyebrow{font-size:10px}.ragbaz-appbar__panel .account{display:grid;gap:.45rem;align-items:stretch;font-size:.85rem}.ragbaz-appbar__panel .account .email{font-weight:650;overflow-wrap:anywhere}.ragbaz-appbar__panel .account :is(button,select){width:100%;border:1px solid var(--line);border-radius:.4rem;background:var(--surface);color:var(--ink);padding:.45rem .55rem;font:inherit}.ragbaz-appbar__panel .account .time-zone{display:grid;gap:.25rem}.ragbaz-appbar__panel .account .status{font-size:.78rem;color:var(--muted)}.ragbaz-appbar__panel mcp-access,.ragbaz-appbar__panel [data-mcp]{display:block}.eyebrow{margin:0;font:600 12px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.12em;color:var(--muted)}h1{margin:4px 0 8px;font-size:40px;line-height:1.1}.lede{margin:0 0 40px;max-width:60ch;color:var(--muted);line-height:1.5}h2{font-size:18px;margin:0 0 16px}.cards{list-style:none;margin:0;padding:0;display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px}.card h3{margin:0 0 8px;font-size:18px}.card p{margin:0 0 12px;color:var(--muted);line-height:1.5}.dash-header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:32px}.muted{color:var(--muted)}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}.hint{color:var(--muted);font-size:14px;margin:8px 0 0}.frog-filters{display:flex;align-items:end;flex-wrap:wrap;gap:12px;margin:12px 0}.frog-filters>label,.frog-filters>div{flex:1 1 180px;min-width:0}.frog-filters select{margin-top:6px}.frog-filters .frog-completed{display:flex;align-items:center;gap:8px;padding-bottom:10px}.frog-completed input{width:auto}.frog-lanes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-top:16px}.frog-lane{min-width:0;border:1px solid var(--line);border-radius:8px;padding:12px}.frog-lane h5{margin:0 0 12px;font-size:14px}.frog-task{border-top:1px solid var(--line);padding:12px 0;overflow-wrap:anywhere}.frog-task summary{cursor:pointer;line-height:1.6}.frog-task p{font-size:13px;line-height:1.5}@media(max-width:1450px){.frog-lanes{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:1000px){.frog-lanes{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.frog-lanes{grid-template-columns:minmax(0,1fr)}}.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px;margin:0 0 24px}.panel h2,.panel h3{margin-top:0}label{display:block;font-size:14px;font-weight:600;margin:12px 0 6px}input,select,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 11px;width:100%}input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}button{font:inherit;font-size:15px;cursor:pointer;border-radius:8px;padding:9px 14px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}button.primary{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:600}button.link{border:0;background:none;color:var(--accent);padding:8px 0}button:disabled{opacity:.6;cursor:default}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row input{flex:1 1 200px;width:auto}.row select{width:auto}.signin{max-width:460px}.signin form button.primary{margin-top:12px;width:100%}.status{font-size:14px;margin:8px 0 0;min-height:1em}.status.error{color:#c0392b}.status.sent{color:#2e7d32}@media(prefers-color-scheme:dark){.status.error{color:#ff8a80}.status.sent{color:#9ccc65}}.account{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:15px}.account .email{font-weight:600;word-break:break-all}.account .time-zone{display:inline-flex;gap:6px;align-items:center}.account .time-zone select{max-width:14rem;font:inherit}.card-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.badge{font-size:12px;font-weight:600;letter-spacing:.04em;padding:2px 8px;border-radius:999px;background:var(--accent);color:var(--bg)}.instances{list-style:none;padding:0;margin:0 0 12px;display:grid;gap:8px}button.instance{width:100%;text-align:left;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.requests .done{color:var(--muted);font-size:14px;margin:0 0 8px}.request-form textarea{margin-bottom:8px}.add-instance{margin-top:8px}.instance-view .back{margin-bottom:8px}.instance-head h2{margin:4px 0;font-size:32px}.instance-head .mono{margin:0 0 12px}.members{width:100%;border-collapse:collapse;margin-bottom:8px}.members td{padding:8px 0;border-bottom:1px solid var(--line);vertical-align:top;word-break:break-all}.members td:last-child{text-align:right}.role{display:inline-flex;align-items:center;gap:2px;margin:0 0 4px 6px;padding:2px 4px 2px 8px;border:1px solid var(--line);border-radius:999px;font-size:13px}.role .x{border:0;background:none;padding:0 4px;font-size:15px;line-height:1;color:var(--muted)}.activity{list-style:none;padding:0;margin:0}.activity li{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}.activity time{color:var(--muted);white-space:nowrap}.tabs{display:flex;gap:4px;flex-wrap:wrap;margin:4px 0 12px}.tab{padding:6px 12px;font-size:14px}.tab.active{border-color:var(--accent);color:var(--accent);font-weight:600}.facts{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:0}.facts dt{color:var(--muted)}.facts dd{margin:0}.live-list,.requests-list{list-style:none;padding:0;margin:0}.live-list li{display:flex;flex-direction:column;gap:2px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}.requests-list .request{padding:12px 0;border-bottom:1px solid var(--line)}.requests-list .request.handled{opacity:.7}.quote{margin:6px 0;padding-left:10px;border-left:3px solid var(--line);color:var(--muted);white-space:pre-wrap}.requests-list .row{margin-top:8px}body{line-height:1.55}.form-fields{border:0;margin:0;padding:0;min-width:0}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}button,input,select{min-height:44px}a:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:4px}.skip-link{position:absolute;top:-100px;left:24px;z-index:5;background:var(--surface);padding:12px}.skip-link:focus{top:8px}.dash-header{padding-bottom:24px;border-bottom:1px solid var(--line);align-items:center}.dash-header h1{font-size:28px;letter-spacing:-.04em}.dash-header .eyebrow span{font-size:22px;color:var(--accent);vertical-align:middle}.overview-intro{margin:40px 0 32px;max-width:680px}.overview-intro h2{font-size:clamp(26px,4vw,40px);line-height:1.15;letter-spacing:-.035em;margin:12px 0}.cards{margin-bottom:32px;align-items:start}.card{border-top:3px solid var(--accent);padding:24px}.instance-head{margin:16px 0 28px;max-width:850px}.instance-head h2{font-size:42px;letter-spacing:-.04em}.workspace{padding:28px}.workspace>.card-head{align-items:flex-start;gap:20px}.workspace h3{font-size:23px;letter-spacing:-.025em;margin:8px 0 24px}.workspace .tabs{gap:20px;border-bottom:1px solid var(--line);margin-bottom:24px;flex-wrap:nowrap}.workspace .tab{border:0;border-radius:0;border-bottom:3px solid transparent;background:transparent;padding:10px 4px}.workspace .tab.active{border-bottom-color:var(--accent)}.work-toolbar{display:grid;grid-template-columns:minmax(0,1fr) 180px;gap:16px}.work-toolbar label{margin-top:0}.empty-state{padding:40px 20px;background:var(--bg);border:1px dashed var(--line);border-radius:8px;color:var(--muted);text-align:center}.change-sets{list-style:none;padding:0;margin:20px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.change-card,.suite-card{border:1px solid var(--line);border-radius:8px;padding:20px;min-width:0;overflow-wrap:anywhere}.change-card h4{font-size:18px;margin:16px 0}.change-card .mono{color:var(--muted)}.state-label{display:inline-block;border:1px solid var(--line);border-radius:5px;padding:3px 8px;font-size:12px;color:var(--muted)}.change-facts{display:flex;gap:28px;flex-wrap:wrap;margin:0;font-size:14px}.change-facts dt{color:var(--muted);font-size:12px}.change-facts dd{margin:3px 0 0}.attention-reason{margin:18px 0 0;border-top:1px solid var(--line);padding-top:12px;font-size:13px}.stale-notice{border-left:3px solid #a87925;padding:12px 16px;background:var(--bg);font-size:14px}.observation{margin-top:20px}.agenda-entry{border:1px solid var(--line);padding:16px;margin:16px 0;border-radius:8px;display:flex;justify-content:space-between;gap:16px;align-items:center}.agenda-entry h4{margin:0}.agenda-overview{padding:0;list-style:none}.agenda-overview>li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) minmax(0,1.5fr);gap:16px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.daily-agenda{overflow-wrap:anywhere}.agenda-reading{display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,.4fr);gap:28px}.agenda-roadmap>h4{font-size:21px}.agenda-task,.agenda-concept{padding:12px 0;border-bottom:1px solid var(--line)}.agenda-task summary,.agenda-concept summary{cursor:pointer}.agenda-priority{font-weight:600}.agenda-priority.p0{color:var(--priority-p0)}.agenda-priority.p1{color:var(--priority-p1)}.agenda-priority.p2{color:var(--priority-p2)}.agenda-priority.p3{color:var(--priority-p3)}.agenda-task summary:focus-visible,.agenda-concept summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.agenda-task h5,.agenda-reading h5{margin:16px 0 8px;font-size:14px}.agenda-scope{white-space:pre-wrap}.agenda-concept{font-size:14px}.agenda-concept summary{position:relative;color:var(--accent);text-decoration:underline dotted}.agenda-tooltip{position:absolute;bottom:calc(100% + 8px);right:0;max-width:80vw;width:260px;background:var(--ink);color:var(--surface);padding:12px;border-radius:6px;opacity:0;visibility:hidden;pointer-events:none;z-index:2;transition:opacity .18s,visibility .18s}.agenda-concept summary:hover .agenda-tooltip,.agenda-concept summary:focus-visible .agenda-tooltip{opacity:1;visibility:visible}@media(max-width:700px){.agenda-entry{align-items:flex-start;flex-direction:column}.agenda-overview>li,.agenda-reading{grid-template-columns:minmax(0,1fr);gap:8px}.agenda-tooltip{left:0;right:auto}}@media(prefers-reduced-motion:reduce){.agenda-tooltip{transition:none}}.suite-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:20px 0}.suite-card h4{margin:0;font-size:17px}.suite-card p{font-size:14px;color:var(--muted);margin:8px 0 16px}.live-list li{padding:18px 0;gap:8px}@media(max-width:600px){.dash{padding:20px 16px 40px}.workspace,.panel,.card{padding:18px}.workspace h3{font-size:20px}.change-sets,.suite-grid{grid-template-columns:1fr}.work-toolbar{grid-template-columns:1fr;gap:8px}.facts{grid-template-columns:1fr;gap:4px}.facts dd{margin-bottom:12px}.workspace>.card-head{flex-wrap:wrap;gap:0}.workspace .tabs{margin-top:16px;flex-wrap:wrap;gap:12px}.role .x{min-width:44px}.mono{overflow-wrap:anywhere}}.credential{border-left:3px solid var(--accent);padding:12px 16px;background:var(--bg);margin-top:12px}.credential textarea{width:100%;box-sizing:border-box;resize:vertical}.holds .hold{display:block;padding:12px 0;border-bottom:1px solid var(--line)}.hold .card-head{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline}.hold-arguments{list-style:none;margin:6px 0;padding:6px 10px;border-left:3px solid var(--line);font-size:13px;overflow-wrap:anywhere}.risk-high,.risk-critical{color:#b3261e;border-color:currentColor}.decision-actions{margin-top:8px}.decision-form{display:flex;flex-direction:column;gap:8px;margin-top:8px;max-width:40rem}.decision-form label{display:flex;flex-direction:column;gap:4px;font-size:14px}.decision-form textarea{font:inherit}button.danger{background:#b3261e;border-color:#b3261e;color:#fff}.decision-applied{color:#2e7d32}.decision-failed,.decision-expired{color:#b3261e}.review-control{margin-top:8px}.decisions-log{margin-top:16px}.decisions-log summary{cursor:pointer;font-weight:600}.hypo{display:grid;gap:1.5rem}.hypo-header{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:1rem}.hypo-header h1{margin:0;font-size:32px}.hypo-sub{color:var(--muted);margin:.25rem 0 0}.hypo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1rem}.hypo-card{border:1px solid var(--line);border-radius:.5rem;padding:1rem;display:grid;gap:.5rem;background:var(--surface)}.hypo-card-head{display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap}.hypo-card-title{font-weight:600}.hypo-card-meta{color:var(--muted);font-size:.875rem;display:flex;flex-wrap:wrap;gap:.75rem}.hypo-card-actions{display:flex;gap:.75rem;flex-wrap:wrap}.hypo-card-actions a,.hypo-card-actions button{font-size:.875rem}.hypo-detail{border:1px solid var(--line);border-radius:.5rem;background:var(--surface);overflow:hidden}.hypo-detail-head{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:.75rem;padding:.75rem 1rem;border-bottom:1px solid var(--line);background:linear-gradient(to bottom,rgba(0,0,0,.01),transparent)}.hypo-detail-head h3{margin:0}.hypo-detail-meta{display:flex;flex-wrap:wrap;gap:.75rem;color:var(--muted);font-size:.875rem}.hypo-tabs{display:flex;gap:.75rem;flex-wrap:wrap;padding:.5rem 1rem 0}.hypo-tab{border:none;background:transparent;padding:.25rem 0;border-bottom:2px solid transparent;font:inherit;cursor:pointer}.hypo-tab[aria-selected=true]{border-color:var(--accent);font-weight:600}.hypo-body{padding:1rem 1.25rem 1.5rem;max-width:80ch}.hypo-body.tufte{font-family:et-book,Palatino,Palatino Linotype,Book Antiqua,Georgia,serif;line-height:1.8}.hypo-body.tufte h1,.hypo-body.tufte h2,.hypo-body.tufte h3{font-weight:400;font-style:italic}.hypo-body.tufte pre{background:var(--bg);padding:.75rem 1rem;overflow-x:auto;border-radius:.25rem}.hypo-body.tufte code{font-family:Iosevka,JetBrains Mono,monospace;font-size:.9em}.hypo-body.tufte table{width:100%;border-collapse:collapse}.hypo-body.tufte th,.hypo-body.tufte td{border:1px solid var(--line);padding:.4rem .6rem}.hypo-json{overflow:auto;white-space:pre}.hypo .syntax-key{color:var(--accent);font-weight:600}.hypo .syntax-string{color:var(--ink)}.hypo .syntax-literal{color:var(--muted);font-style:italic}.hypo-mvh{display:grid;gap:1rem}.hypo-mvh-section h4{margin:.25rem 0 .5rem}.hypo-mvh-section ul{margin:0;padding-left:1.25rem;display:grid;gap:.25rem}.hypo-mvh-section pre{background:var(--bg);padding:.75rem 1rem;overflow-x:auto;border-radius:.25rem}.hypo-empty{color:var(--muted)}@media(max-width:700px){.hypo-body{padding:.75rem}}.update-help{margin-top:.5rem}.update-help summary{cursor:pointer;font-size:.875rem}.update-help p{margin:.5rem 0 0}.time-details{margin-top:.5rem}.time-details summary{cursor:pointer;font-size:.875rem}.time-details p{margin:.5rem 0 0}.frog-activity{margin-top:.75rem}.frog-activity summary{cursor:pointer;font-size:.875rem}.frog-activity-log{width:100%;border-collapse:collapse;font-size:12px;margin-top:.5rem}.frog-activity-log th,.frog-activity-log td{padding:.25rem .4rem;text-align:left;border-bottom:1px solid var(--line)}.frog-activity-log th{color:var(--muted);font-weight:600}.frog-activity-log td button{padding:0;font-size:inherit}.workspace-actions,.keyboard-strip{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem}.keyboard-strip{justify-content:space-between;margin:.35rem 0 .5rem;font-size:.75rem;color:var(--muted)}.keyboard-strip button{display:inline-flex;align-items:center;gap:.35rem;min-height:44px}.ragbaz-appbar__panel .workspace-settings{display:grid;gap:.8rem}.settings-note{margin:0;font-size:.78rem;color:var(--muted)}.settings-field{display:grid;gap:.35rem;font-size:.85rem}.settings-field select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:.4rem;background:var(--surface);color:var(--ink);font:inherit;padding:.4rem}.settings-toggles{display:grid;gap:.6rem}.settings-toggle{display:flex;gap:.55rem;align-items:start;font-size:.82rem}.settings-toggle input{margin-top:.2rem}.settings-toggle span{display:grid;gap:.2rem}.settings-toggle small{color:var(--muted);line-height:1.35}.frog-nav{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;margin:.65rem 0;padding:.4rem .55rem;border:1px solid var(--line);border-radius:.5rem;transition:opacity .16s ease,transform .16s ease}.frog-nav strong{font-size:.8rem;color:var(--muted)}.frog-nav button{min-height:44px}.frog-nav-settings{margin-inline-start:auto;display:inline-flex;align-items:center;gap:.35rem}.frog-nav--hidden{opacity:0;transform:translateY(-120%);pointer-events:none}.frog-settings{max-width:min(30rem,92vw);border:1px solid var(--line);border-radius:.6rem;padding:1rem;color:var(--ink);background:var(--surface)}.frog-settings h5{margin:0 0 .6rem}.frog-settings label{display:flex;gap:.5rem;align-items:center;font-size:.85rem}.frog-settings button{min-height:44px;margin-top:.75rem}.frog-inspector,.change-inspector{border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:.5rem;padding:.85rem 1rem;margin:.75rem 0;background:var(--surface);overflow-wrap:anywhere}.frog-inspector h5,.change-inspector h4{margin:0}.frog-inspector .card-head,.change-inspector .card-head{gap:.75rem}.frog-card-pills{display:flex;flex-wrap:wrap;gap:.3rem;margin:.4rem 0}.frog-task-head,.change-card-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.35rem;margin:.4rem 0}.frog-inspect,.change-inspect{display:inline-flex;align-items:center;gap:.3rem;min-height:44px}.frog-inspect .ragbaz-icon,.change-inspect .ragbaz-icon,.keyboard-strip .ragbaz-icon{width:1rem;height:1rem}.change-card-actions .review-control{margin-top:0}[data-nav-record]:focus-visible{outline:3px solid var(--accent);outline-offset:2px}details>summary{min-height:32px}@media(forced-colors:active){.frog-nav,.frog-inspector,.change-inspector,.frog-settings{color:CanvasText;background:Canvas;border-color:CanvasText}[data-nav-record]:focus-visible{outline-color:Highlight}}@media(prefers-reduced-motion:reduce){.frog-nav{transition:none}}@media print{.frog-nav,.keyboard-strip,.workspace-actions,.frog-inspect,.change-inspect{display:none}}.page{display:grid;gap:24px}.page>.panel{margin:0}.page-head h1{font-size:32px}.page-head p{max-width:70ch;line-height:1.5;margin:0}.page-index{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:12px;font-size:14px}.section-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:12px}.section-head h2{margin:0}a.button{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);text-decoration:none;white-space:nowrap}.chip{display:inline-block;font-size:12px;font-weight:600;padding:2px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}.chip-ok{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,transparent);background:color-mix(in srgb,var(--accent) 10%,transparent)}.chip-warn{color:#8a5a00;border-color:#d9b44a;background:color-mix(in srgb,#d9b44a 16%,transparent)}@media(prefers-color-scheme:dark){.chip-warn{color:#e6c46a}}.key-card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px;scroll-margin-top:88px}.key-card-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.key-card-head h2{margin:0;font-size:20px}.key-summary{color:var(--muted);line-height:1.5;margin:8px 0 16px;max-width:75ch}.key-card>*+*{margin-top:12px}.key-card .row label.grow{flex:1 1 280px;display:grid;gap:4px}.key-card input[readonly]{width:100%;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}.key-facts{border-collapse:collapse;width:100%;font-size:15px}.key-facts th{text-align:left;font-weight:600;padding:6px 16px 6px 0;vertical-align:top;white-space:nowrap;width:1%}.key-facts td{padding:6px 0;line-height:1.5}.key-list{list-style:none;margin:0;padding:0}.key-list>li{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}.key-list>li>div{flex:1 1 260px;line-height:1.5}.scopes{border:1px solid var(--line);border-radius:8px;padding:8px 14px 12px}.scopes legend{font-weight:600;padding:0 4px}.scopes label{display:flex;gap:8px;align-items:center;margin-top:4px}.scopes input,.key-card label>input[type=checkbox]{min-height:auto;width:auto}.once{border:2px solid var(--accent);border-radius:8px;padding:4px 14px}.once pre{overflow-x:auto}details.how>summary{cursor:pointer;color:var(--accent)}details.how ol{line-height:1.6}details.how label{display:block;margin:8px 0}.needs-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}.needs-list>li{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:8px;padding:12px 16px}.needs-list>li p{margin:4px 0 0}.needs-list>li.needs-urgent{border-left-color:#b3261e}.needs-list>li.needs-warn{border-left-color:#d9b44a}.needs-list>li.needs-info{border-left-color:var(--accent)}.all-clear{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:0}.instance-strip{list-style:none;margin:0;padding:0;display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}.instance-tile{display:grid;gap:6px;justify-items:start;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;color:var(--ink);text-decoration:none}.instance-tile:hover,.instance-tile:focus-visible{border-color:var(--accent)}.ragbaz-appbar__panel .account-links{list-style:none;margin:0;padding:0;display:grid;gap:.35rem}.ragbaz-appbar__panel .account-links a{display:block;padding:.5rem .55rem;border:1px solid var(--line);border-radius:.4rem;text-decoration:none;color:var(--ink)}.ragbaz-appbar__panel .account-links a[aria-current=page]{border-color:var(--accent);color:var(--accent)}a.button.primary{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:600}.instance-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}.instance-about{margin-top:12px}.instance-about p{margin:8px 0}.instance-sections{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line);margin:0 0 20px}.instance-sections a{padding:10px 14px;text-decoration:none;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px}.instance-sections a[aria-current=page]{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}.section-lede{margin:0 0 16px;max-width:75ch}", Xh = ["blocked", "failed", "denied", "not_ready", "changes_requested"], Zh = ["stale", "unavailable", "degraded", "pending", "waiting", "expired", "unreviewed", "review_required"], Vh = ["passed", "ready", "merged", "done", "released", "approved", "applied"], Lh = ["running", "starting", "active", "in-progress", "in_progress", "review", "evidence", "queued", "sent"];
 async function Kh(o, N) {
   var d;
   const E = (d = globalThis.navigator) == null ? void 0 : d.clipboard;
@@ -12434,11 +12434,18 @@ function Sm({ kind: o }) {
   ] });
 }
 const uv = [
-  ["idea", "Ideas & ready"],
+  ["idea", "Ideas"],
+  ["ready", "Ready"],
   ["blocked", "Blocked"],
-  ["in_progress", "In progress & review"],
-  ["done", "Done & cancelled"]
-], Xi = {
+  ["in_progress", "In progress"],
+  ["review", "Review"],
+  ["done", "Done"],
+  ["cancelled", "Cancelled"]
+];
+function iv(o) {
+  return o.status === "cancelled" ? "cancelled" : o.lane === "done" ? "done" : o.lane === "blocked" || o.status === "blocked" || o.status === "todo" && o.unmetDependencies.length ? "blocked" : o.status === "review" ? "review" : o.status === "todo" ? "ready" : o.lane;
+}
+const Xi = {
   idea: "Idea / backlog",
   todo: "Todo / not started",
   blocked: "Blocked",
@@ -12447,8 +12454,8 @@ const uv = [
   published: "Published",
   done: "Done",
   cancelled: "Cancelled"
-}, iv = (o) => o === "done" || o === "cancelled", Tm = (o) => ["p0", "p1", "p2", "p3"].includes(o) ? Number(o[1]) : 9;
-function cv({ data: o, resolveRepository: N, inspection: E = "inline", onNavigationFailure: d, deepLink: D = !0 }) {
+}, cv = (o) => o === "done" || o === "cancelled", Tm = (o) => ["p0", "p1", "p2", "p3"].includes(o) ? Number(o[1]) : 9;
+function rv({ data: o, resolveRepository: N, inspection: E = "inline", onNavigationFailure: d, deepLink: D = !0 }) {
   const [j, q] = bt.useState(""), [P, it] = bt.useState(""), [gt, R] = bt.useState(""), [x, Y] = bt.useState(!1), [Et, Bt] = bt.useState(Date.now), [vt, tt] = bt.useState(() => D ? new URLSearchParams(location.search).get("task") : null), [na] = bt.useState(() => D && new URLSearchParams(location.search).has("task")), [Ht, le] = bt.useState(() => {
     try {
       const O = JSON.parse(localStorage.getItem("dash.frog.nav.v1") || "{}");
@@ -12469,21 +12476,21 @@ function cv({ data: o, resolveRepository: N, inspection: E = "inline", onNavigat
     if (!Ht.autoHide) return;
     let O = window.scrollY;
     const s = () => {
-      var w;
+      var U;
       const T = Math.max(0, window.scrollY), _ = Jh({ current: T, previous: O });
-      _ !== void 0 && ((w = L.current) == null || w.classList.toggle("frog-nav--hidden", _), O = T);
+      _ !== void 0 && ((U = L.current) == null || U.classList.toggle("frog-nav--hidden", _), O = T);
     };
     return addEventListener("scroll", s, { passive: !0 }), () => {
       var T;
       removeEventListener("scroll", s), (T = L.current) == null || T.classList.remove("frog-nav--hidden");
     };
   }, [Ht.autoHide]);
-  const lt = Date.parse(o.sourceObservedAt ?? ""), ga = Et - lt, It = o.stale || !Number.isFinite(lt) || ga > 3e4 || ga < -5e3, ua = [...new Set(o.items.map((O) => O.repository))].sort((O, s) => (O ?? "").localeCompare(s ?? "")), Zt = o.items.filter((O) => (x || !iv(O.status)) && (!P || JSON.stringify(O.repository) === P) && (!gt || O.priority === gt) && (!j || [O.title, O.id, O.repository, O.assignee, ...O.tags].join(" ").toLowerCase().includes(j.toLowerCase()))).sort((O, s) => Tm(O.priority) - Tm(s.priority) || O.id.localeCompare(s.id)), Ha = o.items.map((O) => ({ task: O, at: Date.parse(O.updatedAt || O.statusObservedAt || O.createdAt || "") || 0 })).filter((O) => Number.isFinite(O.at) && O.at > 0).sort((O, s) => s.at - O.at).slice(0, 10), k = vt ? o.items.find((O) => O.id === vt) ?? null : null, Ct = na ? "inline" : E;
+  const lt = Date.parse(o.sourceObservedAt ?? ""), ga = Et - lt, It = o.stale || !Number.isFinite(lt) || ga > 3e4 || ga < -5e3, ua = [...new Set(o.items.map((O) => O.repository))].sort((O, s) => (O ?? "").localeCompare(s ?? "")), Zt = o.items.filter((O) => (x || !cv(O.status)) && (!P || JSON.stringify(O.repository) === P) && (!gt || O.priority === gt) && (!j || [O.title, O.id, O.repository, O.assignee, ...O.tags].join(" ").toLowerCase().includes(j.toLowerCase()))).sort((O, s) => Tm(O.priority) - Tm(s.priority) || O.id.localeCompare(s.id)), Ha = o.items.map((O) => ({ task: O, at: Date.parse(O.updatedAt || O.statusObservedAt || O.createdAt || "") || 0 })).filter((O) => Number.isFinite(O.at) && O.at > 0).sort((O, s) => s.at - O.at).slice(0, 10), k = vt ? o.items.find((O) => O.id === vt) ?? null : null, Ct = na ? "inline" : E;
   function M(O) {
     requestAnimationFrame(() => {
-      var _, w;
+      var _, U;
       const T = (((_ = L.current) == null ? void 0 : _.getRootNode()) ?? document).getElementById(`${_t}-task-${encodeURIComponent(O)}`);
-      T && (T.open = !0, T.scrollIntoView({ block: "nearest" }), (w = T.querySelector("[data-nav-record]")) == null || w.focus());
+      T && (T.open = !0, T.scrollIntoView({ block: "nearest" }), (U = T.querySelector("[data-nav-record]")) == null || U.focus());
     });
   }
   bt.useEffect(() => {
@@ -12683,8 +12690,8 @@ function cv({ data: o, resolveRepository: N, inspection: E = "inline", onNavigat
       ] }),
       qa
     ] }) : null }),
-    Zt.length ? /* @__PURE__ */ r.jsx("div", { className: "frog-lanes", children: uv.map(([O, s]) => {
-      const T = Zt.filter((_) => _.lane === O);
+    Zt.length ? /* @__PURE__ */ r.jsx("div", { className: "frog-lanes", children: uv.filter(([O]) => O !== "cancelled" || x).map(([O, s]) => {
+      const T = Zt.filter((_) => iv(_) === O);
       return /* @__PURE__ */ r.jsxs("section", { className: "frog-lane", "aria-labelledby": `${_t}-${O}`, children: [
         /* @__PURE__ */ r.jsxs("h5", { id: `${_t}-${O}`, children: [
           s,
@@ -12778,8 +12785,8 @@ function cv({ data: o, resolveRepository: N, inspection: E = "inline", onNavigat
     }) }) : /* @__PURE__ */ r.jsx(vm, { tone: "empty", className: "empty-state", children: o.items.length ? "No recorded tasks match these filters." : "This snapshot records no tasks." })
   ] });
 }
-const Em = /* @__PURE__ */ new Set(["idea", "blocked", "in_progress", "done"]), xl = (o, N = 200) => typeof o == "string" && o.length <= N, rv = (o) => Array.isArray(o) && o.length <= 100 && o.every((N) => xl(N));
-function fv(o, N, E = Math.floor(Date.now() / 1e3)) {
+const Em = /* @__PURE__ */ new Set(["idea", "blocked", "in_progress", "done"]), xl = (o, N = 200) => typeof o == "string" && o.length <= N, fv = (o) => Array.isArray(o) && o.length <= 100 && o.every((N) => xl(N));
+function ov(o, N, E = Math.floor(Date.now() / 1e3)) {
   if (!o || o.source !== "rebekah-gateway" || o.read_only !== !0 || typeof o.stale != "boolean" || !["ready", "disabled", "unavailable"].includes(o.status) || !Array.isArray(o.items) || !Array.isArray(o.lanes)) return !1;
   if (o.status !== "ready") return o.stale && o.items.length === 0 && o.lanes.length === 0 && o.source_observed_at === null && o.revision === null;
   const d = N(o.source_observed_at);
@@ -12789,12 +12796,12 @@ function fv(o, N, E = Math.floor(Date.now() / 1e3)) {
     if (!j || !xl(j.id) || !j.id || D.has(j.id) || !xl(j.title, 500) || !xl(j.status) || !xl(j.priority) || !Em.has(j.lane) || typeof j.ready != "boolean") return !1;
     D.add(j.id);
     for (const q of ["repository", "assignee"]) if (j[q] !== null && !xl(j[q])) return !1;
-    for (const q of ["unmet_dependencies", "dependencies", "blocks", "tags"]) if (!rv(j[q])) return !1;
+    for (const q of ["unmet_dependencies", "dependencies", "blocks", "tags"]) if (!fv(j[q])) return !1;
     for (const q of ["created_at", "updated_at", "status_observed_at"]) if (j[q] !== null && N(j[q]) === null) return !1;
   }
   return !0;
 }
-function ov(o) {
+function sv(o) {
   const N = Date.now() - Date.parse(o.source_observed_at);
   return {
     status: o.status,
@@ -12822,7 +12829,7 @@ function ov(o) {
     }))
   };
 }
-const dv = "frog-board-standalone.v1", sv = (o) => {
+const gv = "frog-board-standalone.v1", dv = (o) => {
   if (typeof o != "string") return null;
   const N = Date.parse(o);
   return Number.isFinite(N) ? Math.floor(N / 1e3) : null;
@@ -12837,7 +12844,7 @@ const dv = "frog-board-standalone.v1", sv = (o) => {
   lanes: [],
   items: []
 };
-function gv(o, N) {
+function mv(o, N) {
   const E = o.shadowRoot ?? o.attachShadow({ mode: "open" });
   E.replaceChildren();
   const d = document.createElement("style");
@@ -12849,7 +12856,7 @@ function gv(o, N) {
   const j = Yh.createRoot(D);
   let q = 0, P, it = null;
   const gt = () => j.render(
-    /* @__PURE__ */ r.jsx(bt.StrictMode, { children: it ? /* @__PURE__ */ r.jsx(cv, { data: it, inspection: "inline", deepLink: !1 }) : /* @__PURE__ */ r.jsx("p", { className: "status", children: "Loading Frog tasks…" }) })
+    /* @__PURE__ */ r.jsx(bt.StrictMode, { children: it ? /* @__PURE__ */ r.jsx(rv, { data: it, inspection: "inline", deepLink: !1 }) : /* @__PURE__ */ r.jsx("p", { className: "status", children: "Loading Frog tasks…" }) })
   );
   async function R() {
     var Bt, vt;
@@ -12858,7 +12865,7 @@ function gv(o, N) {
     try {
       const tt = await N.load();
       if (Y !== q) return;
-      fv(tt, sv) ? Et = { schema: "rebekah.frog-kanban.v1", observedAt: (/* @__PURE__ */ new Date()).toISOString(), ...ov(tt) } : ((Bt = N.onError) == null || Bt.call(N, "The Frog source returned a payload this board does not accept."), Et = Nm);
+      ov(tt, dv) ? Et = { schema: "rebekah.frog-kanban.v1", observedAt: (/* @__PURE__ */ new Date()).toISOString(), ...sv(tt) } : ((Bt = N.onError) == null || Bt.call(N, "The Frog source returned a payload this board does not accept."), Et = Nm);
     } catch (tt) {
       if (Y !== q) return;
       (vt = N.onError) == null || vt.call(N, tt instanceof Error ? tt.message : "Frog tasks could not be loaded."), Et = Nm;
@@ -12875,6 +12882,6 @@ function gv(o, N) {
   };
 }
 export {
-  dv as VERSION,
-  gv as mountFrogBoard
+  gv as VERSION,
+  mv as mountFrogBoard
 };

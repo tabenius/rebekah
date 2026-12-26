@@ -31,6 +31,8 @@ SOURCE = {"schema": "frog.kanban-projection.v0", "source": "frog", "read_only": 
                          unmet_dependencies=["prior"], dependencies=["prior"]),
                     dict(CARD, id="prior", title="Prior <b>work</b>", status="in_progress", lane="in_progress",
                          assignee="agent-a", blocks=["needs-prior"]),
+                    dict(CARD, id="queued", title="Queued", status="todo", lane="idea", ready=True),
+                    dict(CARD, id="review", title="Review me", status="review", lane="in_progress"),
                     dict(CARD, id="finished", title="Finished", status="done", lane="done")]}
 
 BROWSER = r"""
@@ -49,6 +51,7 @@ try {
   await page.locator('#tab-frog').click()
   const board = page.locator('#frogBoard')
   await board.getByText('Needs prior').first().waitFor({ timeout: 15000 })
+  out.lanes = await board.locator('.frog-lane h5').allTextContents()
   out.shadow = await page.evaluate(() => !!document.querySelector('#frogBoard').shadowRoot)
   out.titles = await page.evaluate(() => document.querySelector('#frogBoard').shadowRoot.textContent.includes('Prior <b>work</b>'))
   out.bold = await page.evaluate(() => document.querySelector('#frogBoard').shadowRoot.querySelectorAll('b').length)
@@ -96,6 +99,8 @@ class FrogBoardUi(unittest.TestCase):
             gateway.shutdown(); source.shutdown()
         self.assertEqual(out["problems"], [])
         self.assertEqual([m for m in out["missing"] if "frog" in m], [], out["missing"])
+        self.assertEqual(out["lanes"], ["Ideas (0)", "Ready (1)", "Blocked (1)",
+                                        "In progress (1)", "Review (1)", "Done (0)"])
         self.assertTrue(out["shadow"], "Dash's board renders in a shadow root")
         self.assertTrue(out["titles"]); self.assertEqual(out["bold"], 0, "titles are text, never markup")
         self.assertIn("revision 569", out["status"])
