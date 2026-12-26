@@ -78,7 +78,7 @@ class Preservation(unittest.TestCase):
 
     def test_launcher_mounts_only_report_directory_read_only(self):
         fake = self.root / "podman"
-        fake.write_text('#!/bin/sh\nif [ "$1" = run ]; then printf "%s\\n" "$@"; fi\n')
+        fake.write_text('#!/bin/sh\n[ "$1 $2" = "container exists" ] && exit 1\nif [ "$1" = run ]; then printf "%s\\n" "$@"; fi\n')
         fake.chmod(0o755)
         env = {**os.environ, "PATH": str(self.root) + ":" + os.environ["PATH"],
                "REBEKAH_IMAGE": "sha256:test-fixture", "REBEKAH_WORKSPACE": str(ROOT),

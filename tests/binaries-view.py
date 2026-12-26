@@ -93,7 +93,7 @@ class BinariesViewTests(unittest.TestCase):
     def launch(self, binaries_dir):
         with tempfile.TemporaryDirectory() as directory:
             fake = Path(directory) / "podman"
-            fake.write_text('#!/bin/sh\nif [ "$1" = run ]; then printf "%s\\n" "$@"; fi\n')
+            fake.write_text('#!/bin/sh\n[ "$1 $2" = "container exists" ] && exit 1\nif [ "$1" = run ]; then printf "%s\\n" "$@"; fi\n')
             fake.chmod(0o755)
             return subprocess.run(["bash", str(ROOT / "deploy/podman/rebekah-run")], capture_output=True, text=True,
                 env={**os.environ, "PATH": directory + ":" + os.environ["PATH"], "REBEKAH_IMAGE": "sha256:fixture",
