@@ -9,6 +9,7 @@ process. Standard library only.
 import importlib.util
 import hashlib
 import json
+import tempfile
 import os
 import socket
 import socketserver
@@ -350,6 +351,32 @@ class PusherTest(unittest.TestCase):
         self.clock.t += 300
         self.pusher.step()
         self.assertEqual(Dash.requests[-1]["path"], "/api/connector/push", "heartbeat push")
+
+    def test_observation_times_alone_do_not_push(self):
+        # runtime_snapshot recomputes age_seconds on every build; before the
+        # digest ignored it, every poll re-sent the whole envelope.
+        with tempfile.TemporaryDirectory() as tmp:
+            snapshot = os.path.join(tmp, "runtime-status.json")
+            def write(summary, observed):
+                with open(snapshot, "w") as handle:
+                    json.dump({"schema": "ragbaz.runtime-status.v1", "observed_at": observed,
+                               "components": {}, "summary": [summary]}, handle)
+            write("fixture", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+            cfg = config(REBEKAH_RUNTIME_STATUS=snapshot)
+            pusher = gw.DashPusher(cfg, gw.Authenticator(cfg), clock=self.clock, log=self.logs.append)
+            pusher.step()
+            first = Dash.requests[-1]["body"]["views"]["system"]["runtime"]["age_seconds"]
+            time.sleep(0.05)
+            self.clock.t += 30
+            write("fixture", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 1)))
+            pusher.step()
+            self.assertEqual((Dash.requests[-1]["method"], Dash.requests[-1]["path"]),
+                             ("GET", "/api/connector/pending"), "only ages and observation times moved")
+            self.assertIsInstance(first, float)
+            write("minotaur stopped", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+            self.clock.t += 30
+            pusher.step()
+            self.assertEqual(Dash.requests[-1]["path"], "/api/connector/push", "a real change still pushes")
 
     def test_a_change_is_pushed_at_once(self):
         self.pusher.step()

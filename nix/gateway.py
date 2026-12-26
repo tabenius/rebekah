@@ -3257,11 +3257,26 @@ class DashPusher:
             for cid in (acked if isinstance(acked, list) else list(self.unreported)):
                 self.unreported.pop(cid, None)
 
-    @staticmethod
-    def digest(views):
-        # What changed, ignoring the timestamps every build carries.
-        stable = {k: {f: v for f, v in view.items() if f != "observed_at"} for k, view in views.items()}
-        return hashlib.sha256(json.dumps(stable, sort_keys=True).encode()).hexdigest()
+    # Fields that record when or how long ago something was observed, not what
+    # was observed. They change on every build (runtime_snapshot's age_seconds
+    # is recomputed per call), so hashing them made every poll a full push of
+    # the whole envelope (~170 KB every ~12 s, measured 2026-12-25). State
+    # changes still count: status and stale flags stay in the digest, and the
+    # heartbeat (REBEKAH_DASH_PUSH_INTERVAL) refreshes the timestamps.
+    VOLATILE = frozenset({"observed_at", "age_seconds"})
+
+    @classmethod
+    def _stable(cls, value):
+        if isinstance(value, dict):
+            return {k: cls._stable(v) for k, v in value.items() if k not in cls.VOLATILE}
+        if isinstance(value, list):
+            return [cls._stable(v) for v in value]
+        return value
+
+    @classmethod
+    def digest(cls, views):
+        """What changed, ignoring observation times at any depth."""
+        return hashlib.sha256(json.dumps(cls._stable(views), sort_keys=True).encode()).hexdigest()
 
     def _note(self, state, msg):
         if state != self._state:
