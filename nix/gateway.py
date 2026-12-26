@@ -164,10 +164,15 @@ class Config:
         # Mneme's history index (opt-in), reachable only through this socket,
         # whose bridge admits only the gateway's UID. Never pushed to Dash.
         self.mneme_socket = env.get("REBEKAH_MNEME_SOCKET", "").strip()
-        # Sealed history export: the public X25519 key (base64url, 32 bytes) of
-        # the one person history may be disclosed to. Pinned by the operator,
-        # never fetched; Dash only ever receives ciphertext for it.
+        # Sealed history export: the public X25519 keys (base64url, 32 bytes) of
+        # the person's browsers history may be disclosed to, separated by spaces
+        # or commas (one key per browser). Pinned by the operator, never fetched;
+        # Dash only ever receives ciphertext, one envelope per key.
         self.history_recipient = env.get("REBEKAH_HISTORY_RECIPIENT", "").strip()
+        try:
+            self.history_recipients = history_recipients(self.history_recipient) if self.history_recipient else []
+        except ValueError:
+            self.history_recipients = []  # validate() reports why
         self.history_interval = _int_env(env, "REBEKAH_HISTORY_EXPORT_INTERVAL", 900)
 
         # Optional forge enumeration: space-separated provider/repo|token entries
@@ -375,13 +380,14 @@ class Config:
             problems.extend(dash_problems(self))
         if self.history_recipient:
             try:
-                history_recipient(self.history_recipient)
+                self.history_recipients = history_recipients(self.history_recipient)
             except ValueError as exc:
                 problems.append("REBEKAH_HISTORY_RECIPIENT: %s" % exc)
             if not self.mneme_socket:
                 problems.append("REBEKAH_HISTORY_RECIPIENT needs Mneme (REBEKAH_MNEME_ENABLE=1)")
-            if not self.dash_enabled or self.dash_transport == "rbq":
-                problems.append("REBEKAH_HISTORY_RECIPIENT needs a Dash push key (REBEKAH_DASH_URL + REBEKAH_DASH_PUSH_KEY)")
+            if not self.dash_enabled:
+                problems.append("REBEKAH_HISTORY_RECIPIENT needs a Dash connection: a push key "
+                                "(REBEKAH_DASH_URL + REBEKAH_DASH_PUSH_KEY) or REBEKAH_DASH_TRANSPORT=rbq")
             if not 60 <= self.history_interval <= 86400:
                 problems.append("REBEKAH_HISTORY_EXPORT_INTERVAL must be 60..86400 seconds")
         if self.daily_agenda_dir and not os.path.isabs(self.daily_agenda_dir):
@@ -1340,6 +1346,26 @@ def history_recipient(value):
     if len(raw) != 32:
         raise ValueError("must be a base64url X25519 public key (32 bytes)")
     return raw, hashlib.sha256(raw).hexdigest()
+
+
+HISTORY_RECIPIENTS_MAX = 8
+
+
+def history_recipients(value):
+    """The pinned keys, in order, de-duplicated by fingerprint; each validated."""
+    keys, seen = [], set()
+    for part in re.split(r"[\s,]+", value.strip()):
+        if not part:
+            continue
+        fingerprint = history_recipient(part)[1]
+        if fingerprint not in seen:
+            seen.add(fingerprint)
+            keys.append(part)
+    if not keys:
+        raise ValueError("no recipient key")
+    if len(keys) > HISTORY_RECIPIENTS_MAX:
+        raise ValueError("at most %d recipient keys" % HISTORY_RECIPIENTS_MAX)
+    return keys
 
 
 def seal_header_aad(header):
@@ -3187,6 +3213,7 @@ class DashPusher:
         # Sealed history: only the primary target, only to the pinned recipient.
         self.history_due = 0.0
         self.history_digest = None
+        self.history_digests = {}  # fingerprint -> digest of the last export Dash accepted
 
     def views(self):
         kanban = fetch_kanban(self.cfg)
@@ -3331,7 +3358,8 @@ class DashPusher:
         import subprocess
         actions = {("GET", "/api/connector/pending"): "pending",
                    ("POST", "/api/connector/push"): "push",
-                   ("POST", "/api/connector/results"): "results"}
+                   ("POST", "/api/connector/results"): "results",
+                   ("POST", "/api/connector/history"): "history"}
         action = actions.get((method, path))
         if action is None:
             raise OSError("unsupported RBQ connector operation")
@@ -3439,8 +3467,10 @@ class DashPusher:
         return until_poll
 
     def push_history(self):
-        """Seal and push the history export when due and changed. Never raises."""
-        if not (self.commands and self.cfg.history_recipient and self.cfg.mneme_socket) or self._rbq:
+        """Seal and push the history export, once per pinned key, when due and
+        changed for that key. A key Dash refuses (e.g. revoked) never blocks the
+        others. Never raises."""
+        if not (self.commands and self.cfg.history_recipients and self.cfg.mneme_socket):
             return
         now = self.clock()
         if now < self.history_due:
@@ -3448,23 +3478,30 @@ class DashPusher:
         self.history_due = now + self.cfg.history_interval
         try:
             plaintext = history_export(self.cfg)
-            if plaintext is None:
-                return
-            digest = hashlib.sha256(plaintext).hexdigest()
-            if digest == self.history_digest:
-                return
-            envelope = seal_history(plaintext, self.cfg.history_recipient, secrets.token_hex(16), int(time.time()))
-            status, data, _ = self._call("POST", "/api/connector/history", envelope)
         except Exception as exc:  # noqa: BLE001 -- history must never stop the views
             self.log("sealed history export failed (%s)" % type(exc).__name__)
             return
-        if status == 200:
-            self.history_digest = digest
-        else:
-            # Content never logged: only the outcome. 422 means Dash knows no
-            # active history key with this fingerprint for a member here.
-            self.log("Dash refused the sealed history (HTTP %d, %s)" % (
-                status, str((data or {}).get("error") or "")[:40]))
+        if plaintext is None:
+            return
+        digest = hashlib.sha256(plaintext).hexdigest()
+        for recipient in self.cfg.history_recipients:
+            fingerprint = history_recipient(recipient)[1]
+            if self.history_digests.get(fingerprint) == digest:
+                continue
+            try:
+                envelope = seal_history(plaintext, recipient, secrets.token_hex(16), int(time.time()))
+                status, data, _ = self._call("POST", "/api/connector/history", envelope)
+            except Exception as exc:  # noqa: BLE001
+                self.log("sealed history export failed for %s (%s)" % (fingerprint[:16], type(exc).__name__))
+                continue
+            if status == 200:
+                self.history_digests[fingerprint] = digest
+                self.history_digest = digest
+            else:
+                # Content never logged: only the outcome. 422 means Dash knows no
+                # active history key with this fingerprint for a member here.
+                self.log("Dash refused the sealed history for %s (HTTP %d, %s)" % (
+                    fingerprint[:16], status, str((data or {}).get("error") or "")[:40]))
 
     def run(self, stop):
         delay = 1  # let the backends come up
@@ -3534,10 +3571,11 @@ def main(argv=None):
             "rebekah-gateway: pushing to %s every %ds (checks every %ds)\n"
             % (", ".join(url for url, _ in cfg.dash_targets), cfg.dash_heartbeat, cfg.dash_poll)
         )
-        if cfg.history_recipient:
-            # The fingerprint, so the operator can match it with the key in Dash.
-            sys.stderr.write("rebekah-gateway: sealing history every %ds to key %s\n"
-                             % (cfg.history_interval, history_recipient(cfg.history_recipient)[1]))
+        if cfg.history_recipients:
+            # The fingerprints, so the operator can match them with the keys in Dash.
+            sys.stderr.write("rebekah-gateway: sealing history every %ds to %s %s\n"
+                             % (cfg.history_interval, "keys" if len(cfg.history_recipients) > 1 else "key",
+                                ", ".join(history_recipient(r)[1] for r in cfg.history_recipients)))
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

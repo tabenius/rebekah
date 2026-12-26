@@ -18,6 +18,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest.mock import patch
 import urllib.error
 import urllib.request
 
@@ -180,7 +181,7 @@ class SealedHistory(unittest.TestCase):
             gw.history_recipient("short")
         _, public = keypair()
         problems = cfg(REBEKAH_HISTORY_RECIPIENT=public).validate()
-        self.assertTrue(any("Dash push key" in p for p in problems))
+        self.assertTrue(any("Dash connection" in p for p in problems))
         problems = cfg(REBEKAH_HISTORY_RECIPIENT="!!", REBEKAH_MNEME_SOCKET=None).validate()
         self.assertTrue(any("base64url" in p or "X25519" in p for p in problems))
         self.assertTrue(any("Mneme" in p for p in problems))
@@ -215,7 +216,7 @@ class SealedHistory(unittest.TestCase):
         pusher.history_due = 0
         pusher.push_history()
         self.assertEqual(len(sent), 1, "unchanged history is not pushed again")
-        pusher.history_due, pusher.history_digest = 0, None
+        pusher.history_due, pusher.history_digests = 0, {}
         pusher._call = lambda method, path, body=None: (422, {"error": "unknown_recipient"}, None)
         pusher.push_history()
         self.assertTrue(any("422" in line and "unknown_recipient" in line for line in logs))
@@ -223,6 +224,63 @@ class SealedHistory(unittest.TestCase):
         mirror = gw.DashPusher(c, gw.Authenticator(c), commands=False, log=logs.append)
         mirror._call = lambda *a, **k: self.fail("mirrors never receive history")
         mirror.push_history()
+
+
+class SeveralRecipients(unittest.TestCase):
+    def test_each_pinned_key_gets_its_own_envelope_and_a_refused_key_blocks_no_other(self):
+        (p1, k1), (p2, k2) = keypair(), keypair()
+        self.assertEqual(gw.history_recipients(f"{k1}, {k2} {k1}"), [k1, k2], "order kept, duplicates dropped")
+        with self.assertRaises(ValueError):
+            gw.history_recipients(" ".join(keypair()[1] for _ in range(gw.HISTORY_RECIPIENTS_MAX + 1)))
+        with self.assertRaises(ValueError):
+            gw.history_recipients(f"{k1} short")
+        c = cfg(REBEKAH_HISTORY_RECIPIENT=f"{k1} {k2}", REBEKAH_DASH_URL="http://127.0.0.1:9",
+                REBEKAH_DASH_PUSH_KEY="rbkp_" + "a" * 40, WEFTMARK_PORT="9", EPHOR_PORT="9")
+        self.assertFalse(any("RECIPIENT" in p for p in c.validate()))
+        logs, sent = [], []
+        pusher = gw.DashPusher(c, gw.Authenticator(c), log=logs.append)
+        refused = gw.history_recipient(k1)[1]
+
+        def call(method, path, body=None):
+            sent.append(body)
+            return (422, {"error": "unknown_recipient"}, None) if body["recipient"] == refused else (200, {"ok": True}, None)
+        pusher._call = call
+        pusher.push_history()
+        self.assertEqual(sorted(e["recipient"] for e in sent), sorted([refused, gw.history_recipient(k2)[1]]))
+        self.assertEqual(len({e["export_id"] for e in sent}), 2, "one export id per envelope")
+        self.assertIn(b"Synthetic refactor", open_sealed(next(e for e in sent if e["recipient"] != refused), p2, k2))
+        self.assertTrue(any("422" in line for line in logs))
+        sent.clear(); pusher.history_due = 0
+        pusher.push_history()
+        self.assertEqual([e["recipient"] for e in sent], [refused], "only the refused key is retried")
+
+
+class HistoryOverRbq(unittest.TestCase):
+    def rbq_cfg(self, recipient):
+        return cfg(REBEKAH_HISTORY_RECIPIENT=recipient, REBEKAH_DASH_URL="https://dash.example.invalid",
+                   REBEKAH_DASH_TRANSPORT="rbq", REBEKAH_DASH_INSTANCE_ID="synthetic-instance",
+                   REBEKAH_DASH_CREDENTIAL_ID="11111111-1111-4111-8111-111111111111", WEFTMARK_PORT="9", EPHOR_PORT="9")
+
+    def test_a_paired_rbq_connector_may_carry_sealed_history(self):
+        _, public = keypair()
+        c = self.rbq_cfg(public)
+        self.assertFalse(any("RECIPIENT" in p for p in c.validate()))
+        pusher = gw.DashPusher(c, gw.Authenticator(c), log=lambda _: None)
+        self.assertTrue(pusher._rbq)
+        seen = []
+
+        def run(argv, **kwargs):
+            seen.append((argv, kwargs.get("input")))
+            return subprocess.CompletedProcess(argv, 0, stdout=json.dumps({"status": 200, "body": {"ok": True}}).encode(), stderr=b"")
+        with patch("subprocess.run", run):
+            status, data, _ = pusher._call("POST", "/api/connector/history", {"schema": "rebekah.sealed-history.v1"})
+        self.assertEqual((status, data), (200, {"ok": True}))
+        argv, body = seen[0]
+        self.assertEqual(argv[-1], "history")
+        self.assertIn("connector", argv)
+        self.assertEqual(json.loads(body), {"schema": "rebekah.sealed-history.v1"})
+        with self.assertRaises(OSError):
+            pusher._call("POST", "/api/connector/anything-else", {})
 
 
 class Routes(unittest.TestCase):
