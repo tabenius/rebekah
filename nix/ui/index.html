@@ -241,6 +241,7 @@
     <div class="tab" id="tab-board" role="tab" aria-controls="panel-board" aria-selected="true" tabindex="0">Work</div>
     <div class="tab hidden" id="tab-frog" role="tab" aria-controls="panel-frog" aria-selected="false" tabindex="-1">Frog tasks</div>
     <div class="tab hidden" id="tab-agenda" role="tab" aria-controls="panel-agenda" aria-selected="false" tabindex="-1">Daily Agenda</div>
+    <div class="tab hidden" id="tab-workspace" role="tab" aria-controls="panel-workspace" aria-selected="false" tabindex="-1">Workspace</div>
     <div class="tab" id="tab-attention" role="tab" aria-controls="panel-attention" aria-selected="false" tabindex="-1">Review</div>
     <div class="tab hidden" id="tab-opencode" role="tab" aria-controls="panel-opencode" aria-selected="false" tabindex="-1">Runs</div>
     <div class="tab hidden" id="tab-ollama" role="tab" aria-controls="panel-ollama" aria-selected="false" tabindex="-1">Models</div>
@@ -273,6 +274,10 @@
   <section id="panel-frog" class="hidden" role="tabpanel" aria-labelledby="tab-frog" tabindex="0">
     <p class="status" id="frogStatus" role="status" aria-live="polite">Frog is an optional live source, not the WeftMark evidence board. Read-only.</p>
     <div id="frogBoard" lang="en" dir="ltr" aria-label="Frog tasks"></div>
+  </section>
+  <section id="panel-workspace" class="hidden" role="tabpanel" aria-labelledby="tab-workspace" tabindex="0">
+    <p class="status" id="workspaceStatus" role="status" aria-live="polite">The shared control-room shell over this host's gateway views. Read-only; decisions stay in Review.</p>
+    <div id="workspaceShell" lang="en" dir="ltr" aria-label="Workspace"></div>
   </section>
   <section id="panel-agenda" class="hidden" role="tabpanel" aria-labelledby="tab-agenda" tabindex="0">
     <div class="rowbar"><h2>Daily Agenda</h2><span class="grow"></span><button id="agendaRefresh" type="button" class="ghost">Reload latest</button></div>
@@ -605,6 +610,7 @@
       resetOperatorViews();
       $("tab-frog").classList.add("hidden");
       $("tab-agenda").classList.add("hidden");
+      $("tab-workspace").classList.add("hidden");
       $("agendaEntry").classList.add("hidden");
       setConnected(false);
       showErr(r.status === 401 ? tr("Unauthorized — check the bearer token.") : tr("Gateway unavailable ({status}).", r));
@@ -625,6 +631,7 @@
     setupProductTabs();
     $("tab-agenda").classList.remove("hidden");
     $("agendaEntry").classList.remove("hidden");
+    $("tab-workspace").classList.toggle("hidden", info.operator_views !== true);
     loadAgenda();
     if (!boardTimer) boardTimer = setInterval(() => { loadAttention(); loadBoard(); if (exposed("frog")) loadFrogBoard(); }, 8000);
   }
@@ -694,7 +701,7 @@
     authAttempt += 1;
     // Start revocation with the old token, but clear local private views now,
     // not after a potentially delayed network response.
-    const logout = token && !DEMO ? api("/api/logout", {method:"POST"}).catch(() => {}) : Promise.resolve();
+    const logout = token && !DEMO ? api("/api/logout", {method:"POST"}).then(r => r.ok, () => false) : Promise.resolve(true);
     token = ""; info = null;
     resetOperatorViews();
     $("tab-frog").classList.add("hidden");
@@ -714,10 +721,11 @@
     $("tab-opencode").classList.add("hidden");
     $("tab-ollama").classList.add("hidden");
     $("tab-agenda").classList.add("hidden");
+    $("tab-workspace").classList.add("hidden");
     $("agendaEntry").classList.add("hidden");
     $("agendaBody").textContent = tr("Connect to read the private agenda.");
     selectTab("board");
-    await logout;
+    return await logout;
   }
 
   // --- helpers -------------------------------------------------------------
@@ -943,8 +951,59 @@
     $("agendaRefresh").disabled = false;
     frogGeneration += 1; frogMounting = null;
     if (frogMount) { frogMount.unmount(); frogMount = null; }
+    workspaceGeneration += 1;
+    if (workspaceMount) { workspaceMount.unmount(); workspaceMount = null; }
     $("frogStatus").textContent = tr("Connect to read private Frog tasks.");
   }
+  // --- Workspace: the shared shell (Dash's chrome) over this gateway. The shell
+  // gets raw /api/v1 documents through this console's own api(); it never sees
+  // the token and makes no requests itself. It validates and projects them
+  // exactly as Dash does for pushed views.
+  const SHELL_VIEWS = new Set(["oversight", "frog-kanban", "evidence", "provenance"]);
+  let workspaceMount = null, workspaceGeneration = 0;
+  async function viewerKey() {
+    try {
+      const r = await api("/api/v1/session");
+      const who = r.ok && r.data && typeof r.data.principal === "string" ? r.data.principal : "";
+      if (!who || !crypto.subtle) return "default";
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(who));
+      return Array.from(new Uint8Array(digest).slice(0, 16), b => b.toString(16).padStart(2, "0")).join("");
+    } catch (_) { return "default"; }
+  }
+  async function loadWorkspace() {
+    if (!info || info.operator_views !== true) return;
+    const generation = ++workspaceGeneration, connection = info;
+    const current = () => generation === workspaceGeneration && info === connection;
+    try {
+      const module = await sharedOperatorViews();
+      if (!current()) return;
+      if (typeof module.mountOperatorShell !== "function") {
+        $("workspaceStatus").textContent = tr("This operator bundle predates the shared workspace.");
+        return;
+      }
+      const key = await viewerKey();
+      if (!current()) return;
+      const source = {
+        surface: "local",
+        storageKey: "rebekah." + key,
+        instances: [{ id: "local", name: tr("This host"), type: "rebekah", connected: true }],
+        async read(_instance, view, signal) {
+          if (!current() || !SHELL_VIEWS.has(view)) return null;
+          const r = await api("/api/v1/" + view, {maxBytes: 512 * 1024});
+          if (!current() || signal.aborted) return null;
+          return r.ok && r.data && typeof r.data === "object" ? {view, data: r.data} : null;
+        },
+        lock: () => signout(),
+      };
+      if (workspaceMount) workspaceMount.update(source);
+      else workspaceMount = module.mountOperatorShell($("workspaceShell"), {source});
+    } catch (_) {
+      if (!current()) return;
+      if (workspaceMount) { workspaceMount.unmount(); workspaceMount = null; }
+      $("workspaceStatus").textContent = tr("Shared workspace unavailable.");
+    }
+  }
+
   async function loadAgenda() {
     if (!info) return;
     const request = ++agendaRequest, connection = info;
@@ -1545,7 +1604,7 @@
   }
 
   // --- Tabs ----------------------------------------------------------------
-  const TABS = ["attention", "board", "frog", "agenda", "opencode", "ollama", "services", "console"];
+  const TABS = ["workspace", "attention", "board", "frog", "agenda", "opencode", "ollama", "services", "console"];
   function visibleTabs() {
     return TABS.filter((t) => !$("tab-" + t).classList.contains("hidden"));
   }
@@ -1561,6 +1620,7 @@
     if (name === "agenda" && info) loadAgenda();
     if (name === "frog" && info) loadFrogBoard();
     if (name === "services" && info) loadServices();
+    if (name === "workspace" && info) loadWorkspace();
   }
   TABS.forEach((t) => {
     const tab = $("tab-" + t);

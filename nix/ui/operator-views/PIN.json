@@ -1,7 +1,7 @@
 {
   "schema": "rebekah.operator-views-pin.v1",
   "source": "https://github.com/RAGBAZ/ragbaz-dash",
-  "commit": "da95fb68a14fe34f9b8df6c97a9c37ca824809c6",
+  "commit": "b8d9bf5b48fa0182c0bf6f38ba55d29420af3af6",
   "version": "ragbaz-operator-views.v1",
   "asset": "operator-views.js"
 }
