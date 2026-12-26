@@ -54,6 +54,16 @@ class FrogTests(unittest.TestCase):
             self.assertEqual(self.view(data)["status"], "unavailable")
             self.assertEqual(self.view(data)["items"], [])
 
+    def test_a_capped_source_board_says_so(self):
+        view = self.view({**self.data, "limit": 200, "truncated": True})
+        self.assertEqual((view["truncated"], view["limit"]), (True, 200))
+        self.assertIs(self.view({**self.data, "limit": 1000, "truncated": False})["truncated"], False)
+        for bad in [{"limit": 0, "truncated": True}, {"limit": 1001, "truncated": True},
+                    {"limit": True, "truncated": True}, {"limit": 200, "truncated": "yes"}, {}]:
+            view = self.view({**self.data, **bad})
+            self.assertEqual(view["status"], "ready")
+            self.assertNotIn("truncated", view); self.assertNotIn("limit", view)
+
     def test_source_identity_and_read_only_flag_remain_required(self):
         for change in ({"schema": "future"}, {"source": "other"}, {"read_only": 1}, {"read_only": False}):
             data = copy.deepcopy(self.data)

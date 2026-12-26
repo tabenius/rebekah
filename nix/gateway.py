@@ -776,6 +776,11 @@ def v1_frog_kanban(cfg):
         out.update(status="ready", stale=age > 30 or age < -5,
                    source_observed_at=data["observed_at"], revision=revision,
                    lanes=[{"id": lane["id"], "title": _agenda_text(lane["title"], 100)} for lane in lanes], items=items)
+        # A source that cuts its board says so (frog web serve --model-limit);
+        # pass that on so no consumer mistakes a capped board for the whole one.
+        limit, truncated = data.get("limit"), data.get("truncated")
+        if isinstance(truncated, bool) and isinstance(limit, int) and not isinstance(limit, bool) and 1 <= limit <= 1000:
+            out.update(truncated=truncated, limit=limit)
     except (ValueError, TypeError, KeyError):
         pass
     return out
