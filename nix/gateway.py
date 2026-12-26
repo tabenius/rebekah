@@ -35,6 +35,7 @@ import base64
 import hashlib
 import hmac
 import http.client
+import importlib.util
 import json
 import mimetypes
 import os
@@ -53,6 +54,20 @@ import unicodedata
 from datetime import datetime, timezone
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+# Resolve bundled helpers beside this file, never through the current directory
+# or a caller-controlled PYTHONPATH. This also supports importlib/runpy consumers.
+_core_path = Path(__file__).resolve().with_name("gateway_core")
+_core_spec = importlib.util.spec_from_file_location("_rebekah_gateway_core", _core_path / "__init__.py", submodule_search_locations=[str(_core_path)])
+_core = importlib.util.module_from_spec(_core_spec)
+sys.modules[_core_spec.name] = _core
+_core_spec.loader.exec_module(_core)
+bounded_response_read = _core.bounded_response_read
+_agenda_text = _core.agenda_text
+_agenda_time = _core.agenda_time
+_agenda_count = _core.agenda_count
+_iso_now = _core.iso_now
 
 # --- configuration (runtime env only; no secrets baked into the image) -------
 
@@ -81,11 +96,6 @@ def _int_env(env, name, default):
         return int(env.get(name, str(default)))
     except ValueError:
         return -1  # reported by validate()
-
-
-def _iso_now():
-    # RFC 3339 / ISO 8601 UTC, for the versioned API's observed_at field.
-    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
 
 def operator_views_available(ui_dir):
@@ -574,12 +584,7 @@ class Authenticator:
 
     def principal(self, authorization_header):
         """Return a principal string if the request is authorized, else None."""
-        if not authorization_header:
-            return None
-        scheme, _, credential = authorization_header.partition(" ")
-        if scheme.lower() != "bearer":
-            return None
-        credential = credential.strip()
+        credential = _core.bearer_credential(authorization_header)
         if not credential:
             return None
         if self.cfg.token_enabled and hmac.compare_digest(credential, self.cfg.token):
@@ -609,6 +614,10 @@ class Authenticator:
 # Built here, outside the request handler, so the Dash pusher (below) sends
 # exactly what GET /api/v1/{system,attention,change-sets} serves.
 
+MAX_BACKEND_JSON = 1024 * 1024
+MAX_PROXY_RESPONSE = 16 * 1024 * 1024
+
+
 def backend_get_json(cfg, name, path):
     """Internal GET to a loopback backend (auth injected as the proxy does).
 
@@ -629,7 +638,7 @@ def backend_get_json(cfg, name, path):
         conn = http.client.HTTPConnection(host, port, timeout=min(cfg.timeout, 5))
         conn.request("GET", path, headers=headers)
         resp = conn.getresponse()
-        raw = resp.read()
+        raw = bounded_response_read(resp, MAX_BACKEND_JSON)
         if resp.status != 200:
             return None
         return json.loads(raw)
@@ -667,7 +676,7 @@ def internal_json(cfg, name, method, path, body=None, bearer=None, headers=None)
         conn = http.client.HTTPConnection(host, port, timeout=min(cfg.timeout, 10))
         conn.request(method, path, body=payload, headers=send)
         resp = conn.getresponse()
-        raw = resp.read(1024 * 1024 + 1)
+        raw = bounded_response_read(resp, MAX_BACKEND_JSON)
         data = None
         if len(raw) <= 1024 * 1024:
             try:
@@ -732,6 +741,10 @@ def v1_frog_kanban(cfg):
                     item[key] = value
             if not item["id"] or item["id"] in ids:
                 raise ValueError("duplicate/empty task")
+            if any(not item[key].strip() for key in ("id", "title", "status")):
+                raise ValueError("empty task text")
+            if item["priority"] not in {"p0", "p1", "p2", "p3"}:
+                raise ValueError("invalid task priority")
             ids.add(item["id"])
             item.update(lane=card["lane"], ready=card["ready"])
             for key in ("unmet_dependencies", "dependencies", "blocks", "tags"):
@@ -821,7 +834,6 @@ def _agenda_file(directory, name, maximum=AGENDA_MAX_FILE):
     return raw
 
 
-
 def ci_snapshot(directory):
     """Fixed host-owned report; never query a forge or disclose provider URLs."""
     base = {"schema": "rebekah.ci-snapshot.v1", "source": "rebekah-gateway",
@@ -904,30 +916,6 @@ def ci_snapshot(directory):
     except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError, OverflowError):
         pass
     return base
-
-
-def _agenda_text(value, maximum=12000):
-    if value is None:
-        return ""
-    if not isinstance(value, str):
-        raise ValueError("invalid agenda text")
-    return value[:maximum]
-
-
-def _agenda_time(value):
-    if not isinstance(value, str) or len(value) > 40:
-        raise ValueError("invalid agenda time")
-    stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    if stamp.tzinfo is None:
-        raise ValueError("agenda time requires zone")
-    return stamp
-
-
-def _agenda_count(value):
-    """A non-negative integer, never a bool masquerading as a count."""
-    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 100000:
-        raise ValueError("invalid agenda count")
-    return value
 
 
 def _agenda_generator(value):
@@ -3050,7 +3038,7 @@ def make_handler(cfg, auth):
                 conn = http.client.HTTPConnection(host, port, timeout=cfg.timeout)
                 conn.request(self.command, upstream_path, body=body, headers=fwd)
                 resp = conn.getresponse()
-                payload = resp.read()
+                payload = bounded_response_read(resp, MAX_PROXY_RESPONSE)
             except Exception:  # noqa: BLE001 -- never leak upstream errors
                 self._fail(502, "bad gateway")
                 return
@@ -3293,11 +3281,26 @@ class DashPusher:
             for cid in (acked if isinstance(acked, list) else list(self.unreported)):
                 self.unreported.pop(cid, None)
 
-    @staticmethod
-    def digest(views):
-        # What changed, ignoring the timestamps every build carries.
-        stable = {k: {f: v for f, v in view.items() if f != "observed_at"} for k, view in views.items()}
-        return hashlib.sha256(json.dumps(stable, sort_keys=True).encode()).hexdigest()
+    # Fields that record when or how long ago something was observed, not what
+    # was observed. They change on every build (runtime_snapshot's age_seconds
+    # is recomputed per call), so hashing them made every poll a full push of
+    # the whole envelope (~170 KB every ~12 s, measured 2026-12-25). State
+    # changes still count: status and stale flags stay in the digest, and the
+    # heartbeat (REBEKAH_DASH_PUSH_INTERVAL) refreshes the timestamps.
+    VOLATILE = frozenset({"observed_at", "age_seconds"})
+
+    @classmethod
+    def _stable(cls, value):
+        if isinstance(value, dict):
+            return {k: cls._stable(v) for k, v in value.items() if k not in cls.VOLATILE}
+        if isinstance(value, list):
+            return [cls._stable(v) for v in value]
+        return value
+
+    @classmethod
+    def digest(cls, views):
+        """What changed, ignoring observation times at any depth."""
+        return hashlib.sha256(json.dumps(cls._stable(views), sort_keys=True).encode()).hexdigest()
 
     def _note(self, state, msg):
         if state != self._state:

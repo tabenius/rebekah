@@ -109,17 +109,17 @@
     "weftmark-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1790984549,
-        "narHash": "sha256-+nT5iCoLJvKD4NkputzIrWnmmao60n+FpXXZ5TQ5EZ4=",
+        "lastModified": 1798247413,
+        "narHash": "sha256-D2hYi20AVib6ernZsCIdjm2eJOlTqrfvwzs+lBcB35g=",
         "owner": "tabenius",
         "repo": "WeftMark",
-        "rev": "8d4e270f3aa18877ba177a19fa5da0fea8266acf",
+        "rev": "0b0d556a5273362c11525ad5b6d225c959fa7d59",
         "type": "github"
       },
       "original": {
         "owner": "tabenius",
         "repo": "WeftMark",
-        "rev": "8d4e270f3aa18877ba177a19fa5da0fea8266acf",
+        "rev": "0b0d556a5273362c11525ad5b6d225c959fa7d59",
         "type": "github"
       }
     }
