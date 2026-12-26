@@ -84,6 +84,12 @@ class RbqTransport(unittest.TestCase):
             pusher._call('POST', '/api/connector/results', {'results': []})
             self.assertNotIn('--gzip', run.call_args.args[0], 'only pushes are compressed')
             self.assertEqual(json.loads(run.call_args.kwargs['input']), {'results': []}, 'rbq compresses, not the gateway')
+        failed = SimpleNamespace(returncode=2, stdout=b'')
+        with patch.object(subprocess, 'run', return_value=failed):
+            pusher.gzip = True
+            with self.assertRaises(OSError):
+                pusher._call('POST', '/api/connector/push', {'views': {}})
+            self.assertFalse(pusher.gzip, 'an rbq that rejects --gzip turns compression off')
 
     def test_malformed_large_failed_and_timed_out_results_do_not_leak_details(self):
         pusher = gw.DashPusher(config(), None)

@@ -3346,7 +3346,11 @@ class DashPusher:
             if retry is not None and (not isinstance(retry, int) or isinstance(retry, bool) or retry < 0):
                 raise ValueError("invalid retry")
             return status, data if isinstance(data, dict) else None, retry
-        except (ValueError, AttributeError, subprocess.SubprocessError) as exc:
+        except (ValueError, AttributeError, subprocess.SubprocessError, OSError) as exc:
+            if gzip_flag:
+                # An rbq without --gzip (older than rebsync#95) fails the call:
+                # send plain JSON next round rather than backing off forever.
+                self.gzip = False
             raise OSError("invalid or unavailable RBQ connector response") from exc
 
     def _failed(self, why):
