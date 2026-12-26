@@ -1,11 +1,11 @@
 {
   "schema": "rebekah.vendored-asset.v1",
   "source": "https://github.com/RAGBAZ/ragbaz-dash",
-  "commit": "033ea91df54c283111ee296caf80cd3a7f09217e",
+  "commit": "c91b9f0ec704936ee4198cffa6f8103251e80e8e",
   "version": "ragbaz-operator-views.v1",
   "asset": "operator-views.js",
-  "sha256": "e261eaee2a2dd49bd9d4a87969ab64786ae1fa9d94074df409c0caedb7299217",
-  "bytes": 822624,
+  "sha256": "bbdec8681862287b82e7f2d2946fd8c4f7427ce5c2aa0e5e8d153e20d8b8adfa",
+  "bytes": 845699,
   "build": "npm ci && npm run build:operator-views",
   "validation": "operator-agenda Node tests and operator-views Chromium fixture passed"
 }
