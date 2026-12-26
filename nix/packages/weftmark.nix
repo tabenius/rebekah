@@ -1,4 +1,4 @@
-{ lib, python3Packages, makeWrapper, git, src, callPackage }:
+{ lib, python3Packages, makeWrapper, git, bashInteractive, src, callPackage }:
 
 let
   # WeftMark's MCP server (weftmark-mcp) needs the MCP SDK 2.x; see mcp2.nix.
@@ -19,6 +19,9 @@ python3Packages.buildPythonApplication {
   # Ephor's agent-proxy to put in front of OpenCode, so tests/mcp runs too.
   nativeCheckInputs = [
     git
+    # WeftMark tests its generated bash completion through compgen, which the
+    # build sandbox's non-interactive bash lacks (programmable completion).
+    bashInteractive
     python3Packages.pytestCheckHook
     python3Packages.textual
   ];
