@@ -31,6 +31,18 @@ python3Packages.buildPythonApplication {
     export WEFTMARK_STARTUP_BUDGET_SECONDS=5
   '';
 
+  # The SQLite/SQL/D1 ledger backends (weftmark[sqlite]) need Nostoi's Python
+  # bindings (nostoi>=0.1.1, maturin), which are not packaged here; the pinned
+  # Nostoi is 0.1.0. Rebekah uses WeftMark's JSONL ledger (nix/govern.sh,
+  # nix/sylvae-evidence.sh) and WeftMark imports Nostoi only lazily for those
+  # backends, so only their tests are skipped.
+  disabledTestPaths = [
+    "tests/adapters/test_sqlite_ledger.py"
+    "tests/adapters/test_ledger_api.py"
+    "tests/adapters/test_d1_probe.py"
+    "tests/contracts/test_sql_ledger.py"
+  ];
+
   pythonImportsCheck = [ "weftmark" "weftmark.http.server" "weftmark.mcp.server" ];
 
   postInstall = ''
