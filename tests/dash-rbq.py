@@ -71,6 +71,20 @@ class RbqTransport(unittest.TestCase):
             with self.assertRaises(OSError): pusher._call('POST', '/arbitrary/path', {})
             run.assert_not_called()
 
+    def test_gzip_is_requested_from_rbq_only_for_pushes_after_dash_offered_it(self):
+        pusher = gw.DashPusher(config(), None)
+        result = SimpleNamespace(returncode=0, stdout=json.dumps({'status': 200, 'body': {'ok': True}, 'retry_after': None}).encode())
+        with patch.object(subprocess, 'run', return_value=result) as run:
+            pusher._call('POST', '/api/connector/push', {'views': {}})
+            self.assertNotIn('--gzip', run.call_args.args[0], 'no offer from Dash yet')
+            pusher.gzip = True
+            pusher._call('POST', '/api/connector/push', {'views': {}})
+            args = run.call_args.args[0]
+            self.assertEqual(args[-2:], ['--gzip', 'push'])
+            pusher._call('POST', '/api/connector/results', {'results': []})
+            self.assertNotIn('--gzip', run.call_args.args[0], 'only pushes are compressed')
+            self.assertEqual(json.loads(run.call_args.kwargs['input']), {'results': []}, 'rbq compresses, not the gateway')
+
     def test_malformed_large_failed_and_timed_out_results_do_not_leak_details(self):
         pusher = gw.DashPusher(config(), None)
         for result in [SimpleNamespace(returncode=1, stdout=b'secret'),

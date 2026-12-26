@@ -7,6 +7,7 @@ process. Standard library only.
 """
 
 import importlib.util
+import gzip
 import hashlib
 import json
 import os
@@ -73,9 +74,13 @@ class Dash(BaseHTTPRequestHandler):
     def _do(self):
         length = int(self.headers.get("Content-Length") or 0)
         body = self.rfile.read(length) if length else b""
+        encoding = self.headers.get("Content-Encoding")
+        if encoding == "gzip":
+            body = gzip.decompress(body)
         Dash.requests.append({
             "method": self.command, "path": self.path,
             "auth": self.headers.get("Authorization"),
+            "encoding": encoding, "wire_bytes": length,
             "body": json.loads(body) if body else None,
         })
         status, data, headers = Dash.reply.get((self.command, self.path), (200, {}, {}))
@@ -350,6 +355,32 @@ class PusherTest(unittest.TestCase):
         self.clock.t += 300
         self.pusher.step()
         self.assertEqual(Dash.requests[-1]["path"], "/api/connector/push", "heartbeat push")
+
+    def test_push_is_gzipped_only_after_dash_offers_it(self):
+        self.pusher.step()
+        self.assertIsNone(Dash.requests[-1]["encoding"], "no offer yet: plain JSON")
+        Dash.reply[("GET", "/api/connector/pending")] = (200, {"accept_encoding": ["gzip"]}, {})
+        self.clock.t += 30
+        self.pusher.step()  # a poll that carries the offer
+        Kanban.data["cards"][0]["lane"] = "done"
+        self.clock.t += 30
+        self.pusher.step()
+        pushed = Dash.requests[-1]
+        self.assertEqual((pushed["path"], pushed["encoding"]), ("/api/connector/push", "gzip"))
+        self.assertEqual(pushed["body"]["views"]["change-sets"]["items"][0]["lane"], "done")
+        plain = len(json.dumps(pushed["body"], separators=(",", ":")).encode())
+        self.assertLess(pushed["wire_bytes"], plain)
+
+    def test_a_refused_encoding_falls_back_to_plain_json(self):
+        self.pusher.gzip = True
+        Dash.reply[("POST", "/api/connector/push")] = (415, {"error": "unsupported_encoding"}, {})
+        self.pusher.step()
+        self.assertEqual(Dash.requests[-1]["encoding"], "gzip")
+        self.assertFalse(self.pusher.gzip)
+        Dash.reply.pop(("POST", "/api/connector/push"))
+        self.clock.t += 120
+        self.pusher.step()
+        self.assertIsNone(Dash.requests[-1]["encoding"])
 
     def test_a_change_is_pushed_at_once(self):
         self.pusher.step()

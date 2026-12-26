@@ -32,6 +32,7 @@ the whole off-grid story) works with the Python standard library alone.
 from __future__ import annotations
 
 import base64
+import gzip
 import hashlib
 import hmac
 import http.client
@@ -3187,6 +3188,9 @@ class DashPusher:
         # Sealed history: only the primary target, only to the pinned recipient.
         self.history_due = 0.0
         self.history_digest = None
+        # Gzip the push envelope only after Dash advertised it (accept_encoding
+        # in a push/pending response), and stop again if Dash refuses (415).
+        self.gzip = False
 
     def views(self):
         kanban = fetch_kanban(self.cfg)
@@ -3281,6 +3285,9 @@ class DashPusher:
         if body is not None:
             payload = json.dumps(body, separators=(",", ":")).encode()
             headers["Content-Type"] = "application/json"
+            if self.gzip and path == "/api/connector/push":
+                payload = gzip.compress(payload)
+                headers["Content-Encoding"] = "gzip"
         if self._https:
             conn = http.client.HTTPSConnection(
                 self._host, self._port, timeout=DASH_TIMEOUT,
@@ -3322,10 +3329,11 @@ class DashPusher:
         child_env = {key: os.environ[key] for key in (
             "PATH", "HOME", "TMPDIR", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS",
             "SSL_CERT_FILE", "NIX_SSL_CERT_FILE") if key in os.environ}
+        gzip_flag = ["--gzip"] if self.gzip and action == "push" else []
         try:
             result = subprocess.run([self.cfg.rbq, "dash", "--credential-store", self.cfg.dash_credential_store,
                 "--seal", self.cfg.dash_credential_seal, "connector", "--credential", self.cfg.dash_credential_id,
-                "--dash", self._dash_url, "--instance", self.cfg.dash_instance_id, action], input=payload, capture_output=True,
+                "--dash", self._dash_url, "--instance", self.cfg.dash_instance_id, *gzip_flag, action], input=payload, capture_output=True,
                 timeout=DASH_TIMEOUT + 30, env=child_env, check=False)
             if result.returncode or len(result.stdout) > DASH_MAX_RESPONSE * 2:
                 raise OSError("RBQ connector credential is unavailable or response exceeds limit")
@@ -3379,12 +3387,18 @@ class DashPusher:
             return DASH_MAX_BACKOFF
         if status == 429:
             return max(retry or (data or {}).get("retry_after") or self.cfg.dash_poll, 1)
+        if status == 415 and self.gzip:
+            # Dash (or a proxy before it) refused the encoding: send plain JSON.
+            self.gzip = False
+            return self._failed("Dash refused the gzip encoding")
         if status != 200:
             error = (data or {}).get("error") or "HTTP %d" % status
             return self._failed("Dash answered %s" % error)
 
         self.failures = 0
         self.poll_every = self._poll_interval(data)
+        offered = (data or {}).get("accept_encoding")
+        self.gzip = isinstance(offered, list) and "gzip" in offered
         # A decision changes what the views show: push them again at once.
         # Mirrors skip this whole branch: their Dash is a test surface whose
         # decisions must never execute here (see commands=False).
