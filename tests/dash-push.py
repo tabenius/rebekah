@@ -378,6 +378,18 @@ class PusherTest(unittest.TestCase):
             pusher.step()
             self.assertEqual(Dash.requests[-1]["path"], "/api/connector/push", "a real change still pushes")
 
+    def test_source_capture_times_alone_do_not_push(self):
+        views = self.pusher.views()
+        later = json.loads(json.dumps(views))
+        later["frog-kanban"]["source_observed_at"] = "2099-01-01T00:00:00Z"
+        later["system"]["runtime"] = {"observed_unix": 2, "aggregated_unix": 3,
+                                      "sources": {"a": {"snapshot": {"observed_unix": 4}}}}
+        views["system"]["runtime"] = {"observed_unix": 1, "aggregated_unix": 1,
+                                      "sources": {"a": {"snapshot": {"observed_unix": 1}}}}
+        self.assertEqual(gw.DashPusher.digest(views), gw.DashPusher.digest(later))
+        later["frog-kanban"]["revision"] = 99
+        self.assertNotEqual(gw.DashPusher.digest(views), gw.DashPusher.digest(later), "content still counts")
+
     def test_a_change_is_pushed_at_once(self):
         self.pusher.step()
         Kanban.data["cards"][0]["lane"] = "done"

@@ -3263,7 +3263,12 @@ class DashPusher:
     # the whole envelope (~170 KB every ~12 s, measured 2026-12-25). State
     # changes still count: status and stale flags stay in the digest, and the
     # heartbeat (REBEKAH_DASH_PUSH_INTERVAL) refreshes the timestamps.
-    VOLATILE = frozenset({"observed_at", "age_seconds"})
+    # source_observed_at copies a source's capture time; Frog's projection
+    # stamps `now` on every request, so it changed every round too (measured
+    # after the first fix: a push every ~6 s while Dash polled hot). The
+    # runtime snapshot repeats its capture times as *_unix.
+    VOLATILE = frozenset({"observed_at", "source_observed_at", "age_seconds",
+                          "observed_unix", "aggregated_unix"})
 
     @classmethod
     def _stable(cls, value):
