@@ -2,9 +2,9 @@
   "schema": "rebekah.vendored-asset.v1",
   "asset": "frog-board.js",
   "source": "https://github.com/RAGBAZ/ragbaz-dash",
-  "commit": "94b2fc2b8817c23fe1adcb70e19d4036c67adf2c",
+  "commit": "b8ca9ab3c4cbb1b1d24f5af04e89e366996352d4",
   "build": "npm ci && npm run build:frog-board  (dist-frog-board/frog-board.js)",
-  "sha256": "dae17112687705e8a29b30963f6edd07e5e4c421f3a0ff425c67ce4646ab3e00",
+  "sha256": "e1158a26644c54606261bd6fae1309816f1f322ca4ed2e19ffbec61ecec8ca02",
   "api": "mountFrogBoard(host, { load, intervalMs, onError }) -> { refresh(), unmount() }; VERSION frog-board-standalone.v1",
   "note": "Dash's FrogBoard, read-only, in a shadow root; no network requests of its own. Update by rebuilding from Dash and replacing both files."
 }

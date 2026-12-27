@@ -4,22 +4,22 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     weftmark-src = {
-      url = "github:tabenius/WeftMark/0b0d556a5273362c11525ad5b6d225c959fa7d59";
+      url = "github:tabenius/WeftMark/0b2aa1069c55e521dc91f6146e990af8e2b2c173";
       flake = false;
     };
     sylvae-src = {
-      url = "github:tabenius/sylvae/8b0f950ee2d4ee6f9f24fc58393243c5d4a1b27d";
+      url = "github:tabenius/sylvae/799f64c84fb218875f65aa20c82e6b8798908b93";
       flake = false;
     };
     # Pin the public Nostoi source that ships CLI verification for all suite
     # audit formats, including WeftMark JSONL and Ephor SQLite.
     nostoi-src = {
-      url = "github:tabenius/nostoi/4e3827a1434cc2bb91f8ef512507f7bc8dfcdbbf";
+      url = "github:tabenius/nostoi/79e7c5cbca7fd894d88427762ace62ae88a92f8c";
       flake = false;
     };
     # Mneme, the local session-history index (opt-in: REBEKAH_MNEME_ENABLE=1).
     mneme-src = {
-      url = "github:tabenius/mneme/21f5c99b4304444d1aee1a4178b9e0349be82dd5";
+      url = "github:tabenius/mneme/cf6d1db4f097b7729863ca56daed3983ff30f8c6";
       flake = false;
     };
     rbq-src = {
