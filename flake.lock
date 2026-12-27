@@ -47,17 +47,17 @@
     "nostoi-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1795480052,
-        "narHash": "sha256-fJqVq+F5KHtXB56rK52CopVKrAfxnmIZ2I4y96Jw00g=",
+        "lastModified": 1790983979,
+        "narHash": "sha256-jAtgTs/SlfUMowF4VTst8QqPiO0VibSK7sPmIRMmjqI=",
         "owner": "tabenius",
         "repo": "nostoi",
-        "rev": "79e7c5cbca7fd894d88427762ace62ae88a92f8c",
+        "rev": "4e3827a1434cc2bb91f8ef512507f7bc8dfcdbbf",
         "type": "github"
       },
       "original": {
         "owner": "tabenius",
         "repo": "nostoi",
-        "rev": "79e7c5cbca7fd894d88427762ace62ae88a92f8c",
+        "rev": "4e3827a1434cc2bb91f8ef512507f7bc8dfcdbbf",
         "type": "github"
       }
     },
