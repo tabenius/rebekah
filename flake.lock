@@ -15,17 +15,17 @@
     "mneme-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1796151922,
-        "narHash": "sha256-Wu/F+1uUOrSp2L9opy2CdzrmN7C6DX4mq7a6AluQl8U=",
+        "lastModified": 1798049779,
+        "narHash": "sha256-sbNtkzDbIrO/TsjOKXUTlOLPPtXRDGmbxv58LBToWic=",
         "owner": "tabenius",
         "repo": "mneme",
-        "rev": "21f5c99b4304444d1aee1a4178b9e0349be82dd5",
+        "rev": "cf6d1db4f097b7729863ca56daed3983ff30f8c6",
         "type": "github"
       },
       "original": {
         "owner": "tabenius",
         "repo": "mneme",
-        "rev": "21f5c99b4304444d1aee1a4178b9e0349be82dd5",
+        "rev": "cf6d1db4f097b7729863ca56daed3983ff30f8c6",
         "type": "github"
       }
     },
@@ -92,34 +92,34 @@
     "sylvae-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1790984469,
-        "narHash": "sha256-y0LjAFL0ziXDIqOgGcqypYW4tV4GKEFX2Om4t7D3PI4=",
+        "lastModified": 1790457671,
+        "narHash": "sha256-tS4tqFPc1lPFVnb5LsbO16OR1dlmsiKEs4naWJchaV4=",
         "owner": "tabenius",
         "repo": "sylvae",
-        "rev": "8b0f950ee2d4ee6f9f24fc58393243c5d4a1b27d",
+        "rev": "799f64c84fb218875f65aa20c82e6b8798908b93",
         "type": "github"
       },
       "original": {
         "owner": "tabenius",
         "repo": "sylvae",
-        "rev": "8b0f950ee2d4ee6f9f24fc58393243c5d4a1b27d",
+        "rev": "799f64c84fb218875f65aa20c82e6b8798908b93",
         "type": "github"
       }
     },
     "weftmark-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1798247413,
-        "narHash": "sha256-D2hYi20AVib6ernZsCIdjm2eJOlTqrfvwzs+lBcB35g=",
+        "lastModified": 1798402010,
+        "narHash": "sha256-+nCy6qPl36sCBqNB+h2iqLAOsi31V6hJtGJ1z91H81o=",
         "owner": "tabenius",
         "repo": "WeftMark",
-        "rev": "0b0d556a5273362c11525ad5b6d225c959fa7d59",
+        "rev": "0b2aa1069c55e521dc91f6146e990af8e2b2c173",
         "type": "github"
       },
       "original": {
         "owner": "tabenius",
         "repo": "WeftMark",
-        "rev": "0b0d556a5273362c11525ad5b6d225c959fa7d59",
+        "rev": "0b2aa1069c55e521dc91f6146e990af8e2b2c173",
         "type": "github"
       }
     }
