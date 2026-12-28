@@ -14,7 +14,7 @@
     # Pin the public Nostoi source that ships CLI verification for all suite
     # audit formats, including WeftMark JSONL and Ephor SQLite.
     nostoi-src = {
-      url = "github:tabenius/nostoi/c256813692dbad99c508f6549559ccb27a51cfa3";
+      url = "github:tabenius/nostoi/3fccb23d92ea947410aeaab5679f92ad9332971f";
       flake = false;
     };
     # Mneme, the local session-history index (opt-in: REBEKAH_MNEME_ENABLE=1).
